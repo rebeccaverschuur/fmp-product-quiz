@@ -1,0 +1,6 @@
+#!/bin/bash
+# Only the quiz repo's dedicated read-only key is mounted. No checkout or hooks.
+set -euo pipefail
+export GIT_SSH_COMMAND='ssh -F /dev/null -i /run/quiz/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/quiz/known_hosts -o ConnectTimeout=3'
+timeout -k 1 5 git archive --remote=ssh://git@archive.fmp.ad:2222/Bec/product-quiz.git main questions.json |
+    tar -xOf - questions.json | head -c 1048577

@@ -2,10 +2,9 @@
 (function () {
   'use strict';
 
-  const socket = io();
-  const isHostMode =
-    window.location.pathname.indexOf('/host') === 0 ||
-    window.location.search.indexOf('host=1') !== -1;
+  // The host screen talks over the presenter socket path, which nginx puts behind sign-in.
+  const isHostMode = window.location.pathname.indexOf('/host') === 0;
+  const socket = isHostMode ? io({ path: '/presenter/socket.io/' }) : io();
   let isHost = false;
 
   // ---- Built-in Web Audio Sound Effects (Host Only) ----
@@ -141,6 +140,10 @@
     topBar: document.getElementById('hostTopBar'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
     topNewGameBtn: document.getElementById('topNewGameBtn'),
+    questionsBadge: document.getElementById('questionsBadge'),
+    hostStatus: document.getElementById('hostStatus'),
+    questionsWarning: document.getElementById('questionsWarning'),
+    lobbyJoinUrl: document.getElementById('lobbyJoinUrl'),
     quizTitle: document.getElementById('quizTitle'),
     quizSubtitle: document.getElementById('quizSubtitle'),
     playerCount: document.getElementById('playerCount'),
@@ -177,6 +180,24 @@
   let hostTimerInterval = null;
   let hasAnswered = false;
   let currentQuestion = null;
+  let questionsFallback = false;
+  let joined = null; // { name, token, roomId } once this phone has joined, for rejoin after a dropped connection
+
+  // Christmas decorations only for Christmas quizzes; other titles get the plain look.
+  function applyTheme(title) {
+    if (!title) return;
+    var festive = /christmas|xmas|festive/i.test(title);
+    document.body.classList.toggle('plain', !festive);
+    document.querySelectorAll('[data-plain]').forEach(function (el) {
+      if (!el.hasAttribute('data-festive')) el.setAttribute('data-festive', el.textContent);
+      el.textContent = festive ? el.getAttribute('data-festive') : el.getAttribute('data-plain');
+    });
+    document.title = title;
+  }
+
+  socket.on('quiz:info', function (data) {
+    if (data) applyTheme(data.title);
+  });
 
   function showScreen(name) {
     Object.values(screens).forEach(function (s) { s.classList.remove('active'); });
@@ -199,17 +220,48 @@
 
   host.topNewGameBtn.addEventListener('click', function () {
     if (confirm('Start a brand new quiz game and clear all current players?')) {
-      socket.emit('host:newGame');
+      hostAction('host:newGame');
     }
   });
 
-  // Auto-enter host mode on /host
+  let attached = false;
+  function hostAction(event) {
+    if (!attached || !socket.connected) return;
+    if (event === 'host:newGame' || event === 'host:playAgain') setHostStatus('Loading questions...');
+    socket.emit(event);
+  }
+
+  function setHostStatus(text) {
+    attached = !text;
+    document.querySelectorAll('.host-screen, .host-topbar-actions').forEach(function (el) {
+      el.inert = !attached;
+    });
+    host.hostStatus.textContent = text || '';
+    host.hostStatus.classList.toggle('hidden', !text);
+  }
+
+  // Auto-enter host mode on /host; (re)attach to the game on every connect, including reconnects.
   if (isHostMode) {
     isHost = true;
     host.topBar.classList.remove('hidden');
-    socket.emit('host:create');
+    host.lobbyJoinUrl.textContent = window.location.host;
+    socket.on('connect', function () {
+      setHostStatus('Opening quiz...');
+      socket.emit('host:create');
+    });
+    socket.on('disconnect', function () { setHostStatus('Reconnecting...'); });
+    socket.on('connect_error', function () {
+      setHostStatus('Cannot reach the quiz. If this persists, reload the page and sign in again.');
+    });
+    socket.on('host:denied', function () {
+      setHostStatus('Not signed in as presenter. Reload the page and sign in.');
+    });
   } else {
     landing.nameInput.focus();
+    // A phone that drops and reconnects gets a new connection; rejoin it to its seat silently.
+    socket.on('connect', function () {
+      if (joined) socket.emit('player:join', { name: joined.name, token: joined.token, roomId: joined.roomId });
+    });
   }
 
   // ---- Landing page (Player Join) ----
@@ -231,10 +283,25 @@
   }
 
   // ---- HOST events ----
+  // Which question set this game uses, and a loud warning if it is a fallback.
+  function showQuestionsInfo(info) {
+    if (!info) return;
+    questionsFallback = Boolean(info.warning);
+    host.questionsBadge.textContent = 'Set ' + info.sha12 + (questionsFallback ? ' (fallback)' : '');
+    host.questionsBadge.classList.toggle('fallback', questionsFallback);
+    host.questionsWarning.textContent = questionsFallback
+      ? info.warning + ' Check these are the right questions, or press Reset Game to try again.'
+      : '';
+    host.questionsWarning.classList.toggle('hidden', !questionsFallback);
+  }
+
   socket.on('host:created', function (data) {
     if (!isHost) return;
+    setHostStatus('');
     host.quizTitle.textContent = data.title;
     host.quizSubtitle.textContent = data.questionCount + ' questions';
+    applyTheme(data.title);
+    showQuestionsInfo(data.questions);
     if (!data.state || data.state === 'lobby') {
       showScreen('lobby');
     }
@@ -273,7 +340,8 @@
   }
 
   host.startBtn.addEventListener('click', function () {
-    socket.emit('host:start');
+    if (questionsFallback && !confirm('These are fallback questions, not the latest set. Start anyway?')) return;
+    hostAction('host:start');
   });
 
   socket.on('host:quizStarting', function () {
@@ -317,7 +385,7 @@
   });
 
   host.skipTimerBtn.addEventListener('click', function () {
-    socket.emit('host:skipTimer');
+    hostAction('host:skipTimer');
   });
 
   socket.on('host:answerCount', function (data) {
@@ -376,7 +444,7 @@
   });
 
   host.showLeaderboardBtn.addEventListener('click', function () {
-    socket.emit('host:showLeaderboard');
+    hostAction('host:showLeaderboard');
   });
 
   socket.on('host:leaderboard', function (data) {
@@ -414,7 +482,7 @@
   });
 
   host.nextBtn.addEventListener('click', function () {
-    socket.emit('host:next');
+    hostAction('host:next');
   });
 
   socket.on('host:final', function (data) {
@@ -457,17 +525,20 @@
   });
 
   host.playAgainBtn.addEventListener('click', function () {
-    socket.emit('host:playAgain');
+    hostAction('host:playAgain');
   });
 
   host.newGameBtn.addEventListener('click', function () {
-    socket.emit('host:newGame');
+    hostAction('host:newGame');
   });
 
   socket.on('host:reset', function (data) {
     if (!isHost) return;
+    setHostStatus('');
     host.quizTitle.textContent = data.title;
     host.quizSubtitle.textContent = data.questionCount + ' questions';
+    applyTheme(data.title);
+    showQuestionsInfo(data.questions);
     renderPlayers(data.players);
     host.playerCount.textContent = data.players.length;
     host.startBtn.disabled = data.players.length === 0;
@@ -482,7 +553,7 @@
   document.addEventListener('keydown', function (e) {
     if (isHost && e.code === 'Space' && screens.question.classList.contains('active')) {
       e.preventDefault();
-      socket.emit('host:skipTimer');
+      hostAction('host:skipTimer');
     }
   });
 
@@ -490,12 +561,18 @@
   socket.on('player:joined', function (data) {
     if (isHost) return;
     playerName = data.name;
+    joined = { name: data.name, token: data.token, roomId: data.roomId };
     player.waitingName.textContent = playerName;
     showScreen('waiting');
   });
 
   socket.on('player:error', function (data) {
     if (isHost) return;
+    if (joined) {
+      // A silent rejoin was refused (e.g. the game moved on); fall back to the join screen.
+      joined = null;
+      showScreen('landing');
+    }
     landing.errorMsg.textContent = data.message;
     landing.joinBtn.disabled = false;
     landing.joinBtn.textContent = 'Join Quiz';
@@ -586,6 +663,7 @@
 
   socket.on('player:gameEnded', function () {
     if (isHost) return;
+    joined = null;
     showScreen('noGame');
   });
 

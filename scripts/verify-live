@@ -1,0 +1,22 @@
+#!/bin/bash
+# Read-only. Content-only commits intentionally do not replace the running binary.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+site=https://quiz.fmp.ad
+fetch() { curl --connect-timeout 4 --max-time 15 -fsS "$site$1"; }
+revision=$(fetch /health | python3 -c 'import json,sys; print(json.load(sys.stdin)["revision"])')
+[[ $revision =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$revision" HEAD || {
+  echo "Unknown deployed revision: $revision" >&2; exit 1;
+}
+git diff --exit-code "$revision" HEAD -- '*.js' public deploy Dockerfile .dockerignore compose.yaml 'package*.json' scripts
+fetch / | grep -F 'id="joinBtn"' >/dev/null
+fetch /js/quiz.js | cmp - public/js/quiz.js
+fetch /img/qr-code.png | cmp - public/img/qr-code.png
+code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$site/host")
+test "$code" = 302
+code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$site/presenter/socket.io/?EIO=4&transport=polling")
+test "$code" = 401
+sha=$(fetch /questions-version | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha256"])')
+expected=$(sha256sum questions.json | cut -d' ' -f1)
+[[ $sha == "$expected" ]] || { echo "Gitea questions differ from local file" >&2; exit 1; }
+echo "Verified app $revision, player, presenter gate and next quiz ${sha:0:12}"

@@ -905,3 +905,38 @@ body {
   .podium-block.second { height: 96px; }
   .podium-block.third { height: 70px; }
 }
+
+/* Question-set identity and fallback warning (host only) */
+.questions-badge {
+  margin-left: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.5px;
+  text-transform: none;
+  color: var(--grey-300);
+}
+
+.questions-badge.fallback,
+.host-status {
+  color: var(--incorrect-red);
+}
+
+.host-status {
+  margin-left: 10px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.questions-warning {
+  max-width: 860px;
+  margin: 0 auto 20px;
+  padding: 12px 18px;
+  border: 2px solid var(--incorrect-red);
+  border-radius: var(--radius-sm);
+  background: rgba(239, 68, 68, 0.15);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Non-Christmas quiz titles drop the festive decorations */
+body.plain .festive-only { display: none !important; }

@@ -1,0 +1,7 @@
+*
+!package*.json
+!*.js
+!lib/
+!questions.json
+!public/
+!scripts/read-questions

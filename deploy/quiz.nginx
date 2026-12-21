@@ -1,0 +1,68 @@
+limit_req_zone $binary_remote_addr zone=quiz_versions:1m rate=1r/s;
+
+server {
+    listen 80;
+    server_name quiz.fmp.ad;
+    return 301 https://quiz.fmp.ad$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name quiz.fmp.ad;
+    ssl_certificate /etc/letsencrypt/live/quiz.fmp.ad/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/quiz.fmp.ad/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header X-Frame-Options DENY always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Cache-Control "no-store" always;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host quiz.fmp.ad;
+    proxy_set_header X-Forwarded-Host quiz.fmp.ad;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Quiz-Presenter "";
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 90s;
+    proxy_buffer_size 32k;
+    proxy_buffers 8 32k;
+    proxy_busy_buffers_size 64k;
+
+    location /oauth2/ {
+        proxy_pass http://127.0.0.1:8227;
+    }
+    location = /oauth2/auth {
+        internal;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host quiz.fmp.ad;
+        proxy_set_header X-Forwarded-Host quiz.fmp.ad;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Uri $request_uri;
+        proxy_pass http://127.0.0.1:8227;
+    }
+    location = /host.html { return 302 /host; }
+    location = /host {
+        auth_request /oauth2/auth;
+        error_page 401 =302 /oauth2/start?rd=/host;
+        proxy_pass http://127.0.0.1:8226;
+    }
+    location = /presenter/socket.io/ {
+        auth_request /oauth2/auth;
+        proxy_set_header Host quiz.fmp.ad;
+        proxy_set_header X-Forwarded-Host quiz.fmp.ad;
+        proxy_set_header X-Quiz-Presenter yes;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Cookie "";
+        proxy_pass http://127.0.0.1:8226/socket.io/;
+    }
+    location ~* ^/questions-version {
+        limit_req zone=quiz_versions burst=3 nodelay;
+        proxy_pass http://127.0.0.1:8226;
+    }
+    location / {
+        proxy_pass http://127.0.0.1:8226;
+    }
+}

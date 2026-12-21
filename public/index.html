@@ -9,14 +9,14 @@
 <body>
 
   <!-- Subtle falling snowflakes -->
-  <div class="snowflakes" aria-hidden="true">
+  <div class="snowflakes festive-only" aria-hidden="true">
     <span>*</span><span>*</span><span>*</span><span>*</span><span>*</span>
     <span>*</span><span>*</span><span>*</span><span>*</span><span>*</span>
   </div>
 
   <!-- Host top bar (visible in host mode only) -->
   <div id="hostTopBar" class="host-topbar hidden">
-    <div class="host-badge">Host Mode</div>
+    <div class="host-badge">Host Mode <span id="questionsBadge" class="questions-badge"></span> <span id="hostStatus" class="host-status hidden"></span></div>
     <div class="host-topbar-actions">
       <button type="button" id="soundToggleBtn" class="btn-pill sound-prompt">Tap to Enable Sound</button>
       <button type="button" id="topNewGameBtn" class="btn-pill btn-pill-ghost">Reset Game</button>
@@ -28,9 +28,9 @@
     <div class="logo-container">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <div class="festive-pill">Christmas Party 2026</div>
+    <div class="festive-pill festive-only">Christmas Party 2026</div>
     <div class="join-form">
-      <h1>Christmas Quiz</h1>
+      <h1 data-plain="Quiz">Christmas Quiz</h1>
       <p>Type your name to play</p>
       <input type="text" id="nameInput" class="input-field" placeholder="Your name" maxlength="24" autocomplete="off" autocapitalize="words">
       <div class="error-message" id="errorMsg"></div>
@@ -94,7 +94,7 @@
       <img src="img/logo.png" alt="Fairmont Medical Products" class="player-logo logo">
     </div>
     <div class="player-final">
-      <div class="festive-pill" style="margin-bottom: 16px;">Merry Christmas!</div>
+      <div class="festive-pill festive-only" style="margin-bottom: 16px;">Merry Christmas!</div>
       <h2 style="font-size: 1.3rem; color: var(--grey-300); margin-bottom: 12px;">Quiz Complete</h2>
       <div class="player-final-rank" id="pFinalRank"></div>
       <div class="player-final-name" id="pFinalName"></div>
@@ -107,15 +107,16 @@
     <div class="logo-container">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <div class="festive-pill">Christmas Lunch 2026</div>
+    <div class="festive-pill festive-only">Christmas Lunch 2026</div>
     <h1 class="lobby-title" id="quizTitle">Fairmont Christmas Quiz 2026</h1>
     <p class="lobby-subtitle" id="quizSubtitle">Loading...</p>
+    <div class="questions-warning hidden" id="questionsWarning" role="alert"></div>
 
     <div class="lobby-join-card">
       <img src="img/qr-code.png" alt="Scan to join quiz" class="lobby-qr">
       <div class="lobby-join-text">
         <div class="lobby-join-label">Scan QR on your table or open</div>
-        <div class="lobby-join-url">fmp-product-quiz.onrender.com</div>
+        <div class="lobby-join-url" id="lobbyJoinUrl"></div>
       </div>
     </div>
 
@@ -182,7 +183,7 @@
     <div class="logo-container" style="position: relative; z-index: 1;">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <h1 class="final-title" style="position: relative; z-index: 1;">Merry Christmas! Winners</h1>
+    <h1 class="final-title" style="position: relative; z-index: 1;" data-plain="Winners">Merry Christmas! Winners</h1>
     <div class="podium-container" id="podium" style="position: relative; z-index: 1;"></div>
     <ul class="final-scores-list" id="finalScores" style="position: relative; z-index: 1;"></ul>
     <div class="final-buttons" style="position: relative; z-index: 1;">

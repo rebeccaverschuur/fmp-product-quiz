@@ -1,0 +1,50 @@
+services:
+  quiz:
+    build: .
+    restart: unless-stopped
+    init: true
+    mem_limit: 384m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:8226:3000"]
+    environment:
+      REVISION: ${REVISION:?use scripts/deploy}
+      QUIZ_ORIGIN: https://quiz.fmp.ad
+      QUIZ_QUESTIONS_COMMAND: /usr/local/bin/quiz-questions
+    volumes:
+      - ${HOME}/.config/product-quiz/questions:/run/quiz/key:ro
+      - ${HOME}/.config/product-quiz/known_hosts:/run/quiz/known_hosts:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+  login:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.4
+    restart: unless-stopped
+    mem_limit: 128m
+    ports: ["127.0.0.1:8227:4180"]
+    env_file: ${HOME}/.config/product-quiz/oauth.env
+    volumes:
+      - ${QUIZ_PRESENTERS:-./deploy/presenters.txt}:/etc/quiz-presenters:ro
+    environment:
+      OAUTH2_PROXY_CLIENT_ID: quiz
+      OAUTH2_PROXY_PROVIDER: keycloak-oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: https://auth.fmp.ad/realms/fmp.ad
+      OAUTH2_PROXY_REDIRECT_URL: https://quiz.fmp.ad/oauth2/callback
+      OAUTH2_PROXY_UPSTREAMS: static://202
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_SCOPE: openid email
+      OAUTH2_PROXY_OIDC_AUDIENCE_CLAIMS: azp
+      OAUTH2_PROXY_COOKIE_EXPIRE: 8h
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL: "true"
+      OAUTH2_PROXY_AUTHENTICATED_EMAILS_FILE: /etc/quiz-presenters
+      OAUTH2_PROXY_WHITELIST_DOMAINS: quiz.fmp.ad
+      OAUTH2_PROXY_COOKIE_NAME: __Host-quiz
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_REQUEST_LOGGING: "false"
