@@ -43,12 +43,12 @@
       "correct": 3
     },
     {
-      "question": "In Japan, which fast-food chain is a famous Christmas dinner tradition?",
+      "question": "Which pop duo sang the huge Christmas hit 'Last Christmas'?",
       "options": [
-        "McDonald's",
-        "KFC",
-        "Pizza Hut",
-        "Hungry Jack's"
+        "ABBA",
+        "Wham!",
+        "Queen",
+        "The Beatles"
       ],
       "correct": 1
     },
@@ -103,32 +103,32 @@
       "correct": 2
     },
     {
-      "question": "What street is Fairmont Medical's Melbourne factory and office on?",
+      "question": "Before moving to Dandenong South in 2022, which Melbourne suburb was Fairmont based in?",
       "options": [
-        "Prosperity Way",
-        "Progress Road",
-        "Discovery Drive",
-        "Enterprise Street"
+        "Bayswater",
+        "Ringwood",
+        "Clayton",
+        "Moorabbin"
       ],
       "correct": 0
     },
     {
-      "question": "Which product sold the most boxes at Fairmont in 2026?",
+      "question": "Fairmont Medical is the global market leader for which disposable surgical product?",
       "options": [
-        "Capnography Mask (DAM9080)",
-        "Suction Tubing 3m (DST3213)",
-        "Laparoscopic Scissors (DLI4201)",
-        "Camera Cover (DCC8007)"
+        "Surgical gloves",
+        "Camera covers",
+        "Syringes",
+        "Bandages"
       ],
       "correct": 1
     },
     {
-      "question": "Roughly how many boxes of products did Fairmont ship to customers in 2026?",
+      "question": "What is the name of Fairmont's famous patented camera cover?",
       "options": [
-        "45,000 boxes",
-        "90,000 boxes",
-        "160,000 boxes",
-        "350,000 boxes"
+        "ClearView",
+        "ScopeShield",
+        "Telepac",
+        "OptiWrap"
       ],
       "correct": 2
     },
@@ -153,42 +153,42 @@
       "correct": 1
     },
     {
-      "question": "In Fairmont product codes, what does 'DYS' stand for?",
+      "question": "Which machine process melts plastic pellets into continuous lengths of Fairmont tubing?",
       "options": [
-        "Disposable Yankauer Sucker",
-        "Daily Yellow Syringe",
-        "Deep Y-Shape Scope",
-        "Dual Yarn Swab"
+        "Extrusion",
+        "3D printing",
+        "Laser cutting",
+        "Weaving"
       ],
       "correct": 0
     },
     {
-      "question": "Roughly how many customer invoices did Fairmont process in 2026?",
+      "question": "Which international medical device quality standard is Fairmont Melbourne certified to?",
       "options": [
-        "5,000",
-        "12,000",
-        "26,000",
-        "60,000"
+        "ISO 9000",
+        "ISO 14001",
+        "ISO 13485",
+        "ISO 27001"
       ],
       "correct": 2
     },
     {
-      "question": "Which factory process makes our continuous lengths of medical tubing?",
+      "question": "Our UK office is located in which English city?",
       "options": [
-        "Laser cutting",
-        "3D printing",
-        "Sewing",
-        "Extrusion"
+        "Manchester",
+        "Liverpool",
+        "Oxford",
+        "Chelmsford"
       ],
       "correct": 3
     },
     {
-      "question": "Roughly how many different customers ordered from Fairmont in 2026?",
+      "question": "Which of these countries did Fairmont ship medical products to in 2026?",
       "options": [
-        "120 customers",
-        "280 customers",
-        "560 customers",
-        "1,200 customers"
+        "Brazil",
+        "Iceland",
+        "Rwanda",
+        "Argentina"
       ],
       "correct": 2
     },
