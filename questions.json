@@ -183,22 +183,22 @@
       "correct": 2
     },
     {
-      "question": "What kind of food is our Christmas lunch food truck serving today?",
+      "question": "Which of these countries did Fairmont ship medical products to in 2026?",
       "options": [
-        "Wood-fired pizza",
-        "Japanese ramen",
-        "Fish and chips",
-        "Mexican tacos"
+        "Brazil",
+        "Rwanda",
+        "Iceland",
+        "Argentina"
       ],
       "correct": 1
     },
     {
-      "question": "Which date does full production return after the Christmas break?",
+      "question": "Fairmont's UK office is located in which English city?",
       "options": [
-        "Monday 4 January",
-        "Friday 1 January",
-        "Monday 11 January",
-        "Wednesday 30 December"
+        "Chelmsford",
+        "Manchester",
+        "Liverpool",
+        "Oxford"
       ],
       "correct": 0
     }
