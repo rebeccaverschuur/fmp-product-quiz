@@ -103,102 +103,102 @@
       "correct": 2
     },
     {
-      "question": "Before moving to Dandenong South in 2022, which Melbourne suburb was Fairmont based in?",
+      "question": "What was Fairmont's highest-selling product category in 2026?",
       "options": [
-        "Bayswater",
-        "Ringwood",
-        "Clayton",
-        "Moorabbin"
+        "Suction Tubing (DST)",
+        "Camera Covers (DCC)",
+        "Capnography Masks",
+        "Urology Sets (DUS)"
       ],
       "correct": 0
     },
     {
-      "question": "Fairmont Medical is the global market leader for which disposable surgical product?",
+      "question": "Excluding Fairmont UK, who was our biggest single customer in 2026?",
       "options": [
-        "Surgical gloves",
-        "Camera covers",
-        "Syringes",
-        "Bandages"
+        "HealthShare Victoria",
+        "Department of Health Queensland",
+        "HealthShare NSW",
+        "St John of God Healthcare"
       ],
       "correct": 1
     },
     {
-      "question": "What is the name of Fairmont's famous patented camera cover?",
+      "question": "Outside Australia and the UK, which country bought the most from Fairmont in 2026?",
       "options": [
-        "ClearView",
-        "ScopeShield",
-        "Telepac",
-        "OptiWrap"
+        "France",
+        "Japan",
+        "New Zealand",
+        "Germany"
       ],
       "correct": 2
     },
     {
-      "question": "What does 'EO' stand for in our EO sterilisation plant?",
+      "question": "In Europe (excluding the UK), which country was our biggest market in 2026?",
       "options": [
-        "Extra Oxygen",
-        "Easy Open",
-        "Electric Oven",
-        "Ethylene Oxide"
+        "Italy",
+        "Belgium",
+        "France",
+        "Ireland"
       ],
       "correct": 3
     },
     {
-      "question": "What kind of food is our Christmas lunch food truck serving today?",
+      "question": "Which individual product brought in the most sales for Fairmont in 2026?",
       "options": [
-        "Wood-fired pizza",
-        "Japanese ramen",
-        "Fish and chips",
-        "Mexican tacos"
+        "Camera Cover (DCC8007)",
+        "Lap Irrigation Suction Set (LISS4122)",
+        "Laparoscopic Scissors (DLI4201)",
+        "Bladder Evacuator (DBE5100)"
       ],
       "correct": 1
     },
     {
-      "question": "Which machine process melts plastic pellets into continuous lengths of Fairmont tubing?",
+      "question": "Which individual product shipped the most boxes out of Fairmont in 2026?",
       "options": [
-        "Extrusion",
-        "3D printing",
-        "Laser cutting",
-        "Weaving"
+        "3m Suction Tubing (DST3213)",
+        "Lap Irrigation Suction Set (LISS4122)",
+        "Capnography Mask (DAM9083)",
+        "Yankauer Sucker (DYS6824)"
       ],
       "correct": 0
     },
     {
-      "question": "Which international medical device quality standard is Fairmont Melbourne certified to?",
+      "question": "Which surprise product was ordered by the most different customers in 2026?",
       "options": [
-        "ISO 9000",
-        "ISO 14001",
-        "ISO 13485",
-        "ISO 27001"
+        "Camera Cover (DCC8007)",
+        "Laparoscopic Scissors (DLI4201)",
+        "Mixing Cannula (MIX1001)",
+        "Bladder Evacuator (DBE5100)"
       ],
       "correct": 2
     },
     {
-      "question": "Our UK office is located in which English city?",
+      "question": "What was Fairmont UK's top-selling product in 2026?",
       "options": [
-        "Manchester",
-        "Liverpool",
-        "Oxford",
-        "Chelmsford"
+        "Telescope Warmer (DSW1016)",
+        "Bladder Evacuator (DBE5100)",
+        "Laparoscopic Scissors (DLI4201)",
+        "Camera Cover (DCC8007)"
       ],
       "correct": 3
     },
     {
-      "question": "Which of these countries did Fairmont ship medical products to in 2026?",
+      "question": "Which Australian state had the highest Fairmont sales in 2026?",
       "options": [
-        "Brazil",
-        "Iceland",
-        "Rwanda",
-        "Argentina"
+        "Western Australia",
+        "Queensland",
+        "Victoria",
+        "New South Wales"
       ],
       "correct": 2
     },
     {
-      "question": "Which date does full production return after the Christmas break?",
+      "question": "Which customer had the highest number of separate invoices with Fairmont in 2026?",
       "options": [
-        "Monday 4 January",
-        "Friday 1 January",
-        "Monday 11 January",
-        "Wednesday 30 December"
+        "NHS Supply Chain",
+        "HealthShare Victoria",
+        "Department of Health Queensland",
+        "St John of God Healthcare"
       ],
       "correct": 0
     }
