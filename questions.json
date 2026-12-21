@@ -173,34 +173,34 @@
       "correct": 1
     },
     {
-      "question": "Fairmont Medical is the global market leader for which disposable surgical product?",
+      "question": "Which Fairmont factory process joins plastic parts together with no glue or screws?",
       "options": [
-        "Surgical gloves",
-        "Syringes",
-        "Camera covers",
-        "Bandages"
+        "Ultrasonic welding",
+        "Injection moulding",
+        "Plastic extrusion",
+        "UV curing"
+      ],
+      "correct": 0
+    },
+    {
+      "question": "How old is Fairmont Medical in 2026?",
+      "options": [
+        "20 years",
+        "28 years",
+        "38 years",
+        "50 years"
       ],
       "correct": 2
     },
     {
-      "question": "Which of these countries did Fairmont ship medical products to in 2026?",
+      "question": "In what year did Fairmont Medical open direct operations in the UK?",
       "options": [
-        "Brazil",
-        "Rwanda",
-        "Iceland",
-        "Argentina"
+        "2008",
+        "2015",
+        "2019",
+        "2022"
       ],
       "correct": 1
-    },
-    {
-      "question": "Fairmont's UK office is located in which English city?",
-      "options": [
-        "Chelmsford",
-        "Manchester",
-        "Liverpool",
-        "Oxford"
-      ],
-      "correct": 0
     }
   ]
 }
