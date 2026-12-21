@@ -1,10 +1,11 @@
-// Fairmont Christmas Quiz 2026 — Unified Logic (Host + Player + Host Web Audio)
+// Fairmont Christmas Quiz 2026 — Split Host Dashboard + Auto-Timer + Host Web Audio
 (function () {
   'use strict';
 
-  // The host screen talks over the presenter socket path, which nginx puts behind sign-in.
-  const isHostMode = window.location.pathname.indexOf('/host') === 0;
-  const socket = isHostMode ? io({ path: '/presenter/socket.io/' }) : io();
+  const socket = io();
+  const isHostMode =
+    window.location.pathname.indexOf('/host') === 0 ||
+    window.location.search.indexOf('host=1') !== -1;
   let isHost = false;
 
   // ---- Built-in Web Audio Sound Effects (Host Only) ----
@@ -43,12 +44,10 @@
     }
 
     return {
-      isEnabled: function () { return enabled; },
       toggle: function () {
         enabled = !enabled;
         if (enabled) {
           ensureCtx();
-          // Festive confirmation chime
           tone(523.25, 0, 0.14, 'triangle', 0.18);
           tone(659.25, 0.11, 0.18, 'triangle', 0.18);
         }
@@ -74,11 +73,6 @@
         tone(659.25, 0.09, 0.22, 'triangle', 0.2);
         tone(783.99, 0.18, 0.32, 'triangle', 0.22);
       },
-      leaderboard: function () {
-        tone(440, 0, 0.12, 'triangle', 0.15);
-        tone(554.37, 0.1, 0.12, 'triangle', 0.15);
-        tone(659.25, 0.2, 0.22, 'triangle', 0.18);
-      },
       fanfare: function () {
         const notes = [
           [523.25, 0.00, 0.16],
@@ -95,7 +89,6 @@
     };
   })();
 
-  // All screens
   const screens = {
     landing: document.getElementById('landing'),
     waiting: document.getElementById('waiting'),
@@ -107,8 +100,6 @@
     lobby: document.getElementById('lobby'),
     hStarting: document.getElementById('hStarting'),
     question: document.getElementById('question'),
-    results: document.getElementById('results'),
-    leaderboard: document.getElementById('leaderboard'),
     hFinal: document.getElementById('hFinal'),
     noGame: document.getElementById('noGame')
   };
@@ -138,14 +129,12 @@
 
   const host = {
     topBar: document.getElementById('hostTopBar'),
+    pauseToggleBtn: document.getElementById('pauseToggleBtn'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
     topNewGameBtn: document.getElementById('topNewGameBtn'),
-    questionsBadge: document.getElementById('questionsBadge'),
-    hostStatus: document.getElementById('hostStatus'),
-    questionsWarning: document.getElementById('questionsWarning'),
-    lobbyJoinUrl: document.getElementById('lobbyJoinUrl'),
     quizTitle: document.getElementById('quizTitle'),
     quizSubtitle: document.getElementById('quizSubtitle'),
+    lobbyJoinUrl: document.getElementById('lobbyJoinUrl'),
     playerCount: document.getElementById('playerCount'),
     playersGrid: document.getElementById('playersGrid'),
     startBtn: document.getElementById('startBtn'),
@@ -153,18 +142,17 @@
     questionCounter: document.getElementById('questionCounter'),
     answerCount: document.getElementById('answerCount'),
     answerTotal: document.getElementById('answerTotal'),
+    timerContainer: document.getElementById('timerContainer'),
     timerProgress: document.getElementById('timerProgress'),
     timerNumber: document.getElementById('timerNumber'),
+    revealBanner: document.getElementById('revealBanner'),
+    revealNextText: document.getElementById('revealNextText'),
     questionText: document.getElementById('questionText'),
     optionsGrid: document.getElementById('optionsGrid'),
     skipTimerBtn: document.getElementById('skipTimerBtn'),
-    resultsQuestionText: document.getElementById('resultsQuestionText'),
-    resultsOptions: document.getElementById('resultsOptions'),
-    resultsChart: document.getElementById('resultsChart'),
-    showLeaderboardBtn: document.getElementById('showLeaderboardBtn'),
+    nextNowBtn: document.getElementById('nextNowBtn'),
     leaderboardSub: document.getElementById('leaderboardSub'),
     leaderboardList: document.getElementById('leaderboardList'),
-    nextBtn: document.getElementById('nextBtn'),
     podium: document.getElementById('podium'),
     finalScores: document.getElementById('finalScores'),
     playAgainBtn: document.getElementById('playAgainBtn'),
@@ -178,31 +166,21 @@
   let playerName = '';
   let playerTimerInterval = null;
   let hostTimerInterval = null;
+  let autoCountdownInterval = null;
   let hasAnswered = false;
   let currentQuestion = null;
-  let questionsFallback = false;
-  let joined = null; // { name, token, roomId } once this phone has joined, for rejoin after a dropped connection
-
-  // Christmas decorations only for Christmas quizzes; other titles get the plain look.
-  function applyTheme(title) {
-    if (!title) return;
-    var festive = /christmas|xmas|festive/i.test(title);
-    document.body.classList.toggle('plain', !festive);
-    document.querySelectorAll('[data-plain]').forEach(function (el) {
-      if (!el.hasAttribute('data-festive')) el.setAttribute('data-festive', el.textContent);
-      el.textContent = festive ? el.getAttribute('data-festive') : el.getAttribute('data-plain');
-    });
-    document.title = title;
-  }
-
-  socket.on('quiz:info', function (data) {
-    if (data) applyTheme(data.title);
-  });
+  let isPaused = false;
+  let lastQuestionIsLast = false;
 
   function showScreen(name) {
     Object.values(screens).forEach(function (s) { s.classList.remove('active'); });
     if (screens[name]) screens[name].classList.add('active');
     window.scrollTo(0, 0);
+  }
+
+  function updatePauseButton() {
+    host.pauseToggleBtn.classList.toggle('paused-on', isPaused);
+    host.pauseToggleBtn.textContent = isPaused ? 'Resume Auto-Next' : 'Pause Auto-Next';
   }
 
   // ---- Host Top Bar Controls ----
@@ -218,50 +196,26 @@
     }
   });
 
+  host.pauseToggleBtn.addEventListener('click', function () {
+    socket.emit('host:togglePause');
+  });
+
   host.topNewGameBtn.addEventListener('click', function () {
     if (confirm('Start a brand new quiz game and clear all current players?')) {
-      hostAction('host:newGame');
+      socket.emit('host:newGame');
     }
   });
 
-  let attached = false;
-  function hostAction(event) {
-    if (!attached || !socket.connected) return;
-    if (event === 'host:newGame' || event === 'host:playAgain') setHostStatus('Loading questions...');
-    socket.emit(event);
-  }
-
-  function setHostStatus(text) {
-    attached = !text;
-    document.querySelectorAll('.host-screen, .host-topbar-actions').forEach(function (el) {
-      el.inert = !attached;
-    });
-    host.hostStatus.textContent = text || '';
-    host.hostStatus.classList.toggle('hidden', !text);
-  }
-
-  // Auto-enter host mode on /host; (re)attach to the game on every connect, including reconnects.
+  // Auto-enter host mode on /host
   if (isHostMode) {
     isHost = true;
     host.topBar.classList.remove('hidden');
-    host.lobbyJoinUrl.textContent = window.location.host;
-    socket.on('connect', function () {
-      setHostStatus('Opening quiz...');
-      socket.emit('host:create');
-    });
-    socket.on('disconnect', function () { setHostStatus('Reconnecting...'); });
-    socket.on('connect_error', function () {
-      setHostStatus('Cannot reach the quiz. If this persists, reload the page and sign in again.');
-    });
-    socket.on('host:denied', function () {
-      setHostStatus('Not signed in as presenter. Reload the page and sign in.');
-    });
+    if (host.lobbyJoinUrl && window.location.host) {
+      host.lobbyJoinUrl.textContent = window.location.host;
+    }
+    socket.emit('host:create');
   } else {
     landing.nameInput.focus();
-    // A phone that drops and reconnects gets a new connection; rejoin it to its seat silently.
-    socket.on('connect', function () {
-      if (joined) socket.emit('player:join', { name: joined.name, token: joined.token, roomId: joined.roomId });
-    });
   }
 
   // ---- Landing page (Player Join) ----
@@ -282,29 +236,62 @@
     socket.emit('player:join', { name: name });
   }
 
-  // ---- HOST events ----
-  // Which question set this game uses, and a loud warning if it is a fallback.
-  function showQuestionsInfo(info) {
-    if (!info) return;
-    questionsFallback = Boolean(info.warning);
-    host.questionsBadge.textContent = 'Set ' + info.sha12 + (questionsFallback ? ' (fallback)' : '');
-    host.questionsBadge.classList.toggle('fallback', questionsFallback);
-    host.questionsWarning.textContent = questionsFallback
-      ? info.warning + ' Check these are the right questions, or press Reset Game to try again.'
-      : '';
-    host.questionsWarning.classList.toggle('hidden', !questionsFallback);
+  // ---- Render Always-Visible Live Leaderboard ----
+  function renderLiveLeaderboard(leaderboard, showDeltas) {
+    host.leaderboardList.innerHTML = '';
+    var total = leaderboard.length;
+    host.leaderboardSub.textContent =
+      total > 10
+        ? 'Top 10 of ' + total + ' players'
+        : total + (total === 1 ? ' player' : ' players');
+
+    leaderboard.slice(0, 10).forEach(function (p, i) {
+      var li = document.createElement('li');
+      li.className = 'leaderboard-item';
+      if (i === 0) li.classList.add('top-1');
+      if (i === 1) li.classList.add('top-2');
+      if (i === 2) li.classList.add('top-3');
+      var deltaHtml =
+        showDeltas && p.lastPoints > 0
+          ? '<div class="leaderboard-delta">+' + p.lastPoints.toLocaleString() + '</div>'
+          : '';
+      li.innerHTML =
+        '<div class="leaderboard-rank">' + p.rank + '</div>' +
+        '<div class="leaderboard-name">' + escapeHtml(p.name) + '</div>' +
+        deltaHtml +
+        '<div class="leaderboard-score">' + p.score.toLocaleString() + '</div>';
+      host.leaderboardList.appendChild(li);
+    });
   }
 
+  // ---- HOST events ----
   socket.on('host:created', function (data) {
     if (!isHost) return;
-    setHostStatus('');
+    isPaused = Boolean(data.paused);
+    updatePauseButton();
     host.quizTitle.textContent = data.title;
-    host.quizSubtitle.textContent = data.questionCount + ' questions';
-    applyTheme(data.title);
-    showQuestionsInfo(data.questions);
+    host.quizSubtitle.textContent = data.questionCount + ' questions · Auto-advances on timer';
     if (!data.state || data.state === 'lobby') {
+      host.pauseToggleBtn.classList.add('hidden');
       showScreen('lobby');
     }
+  });
+
+  socket.on('host:pauseState', function (data) {
+    if (!isHost) return;
+    isPaused = Boolean(data.paused);
+    updatePauseButton();
+    if (isPaused) {
+      stopAutoCountdown();
+      if (!host.revealBanner.classList.contains('hidden')) {
+        host.revealNextText.textContent = 'Paused. Tap Resume or ' + host.nextNowBtn.textContent;
+      }
+    }
+  });
+
+  socket.on('host:autoCountdown', function (data) {
+    if (!isHost) return;
+    startAutoCountdown(data.seconds, lastQuestionIsLast);
   });
 
   socket.on('host:playerJoined', function (data) {
@@ -312,6 +299,7 @@
     host.playerCount.textContent = data.playerCount;
     renderPlayers(data.players);
     host.startBtn.disabled = false;
+    if (data.leaderboard) renderLiveLeaderboard(data.leaderboard, false);
     SoundFX.join();
   });
 
@@ -340,13 +328,13 @@
   }
 
   host.startBtn.addEventListener('click', function () {
-    if (questionsFallback && !confirm('These are fallback questions, not the latest set. Start anyway?')) return;
-    hostAction('host:start');
+    socket.emit('host:start');
   });
 
   socket.on('host:quizStarting', function () {
     if (!isHost) return;
     SoundFX.start();
+    host.pauseToggleBtn.classList.remove('hidden');
     showScreen('hStarting');
   });
 
@@ -354,6 +342,11 @@
     if (!isHost) return;
     currentQuestion = data;
     stopHostTimer();
+    stopAutoCountdown();
+
+    isPaused = Boolean(data.paused);
+    updatePauseButton();
+    host.pauseToggleBtn.classList.remove('hidden');
 
     host.questionProgress.innerHTML = '';
     for (var i = 0; i < data.total; i++) {
@@ -369,6 +362,11 @@
     host.answerTotal.textContent = String(data.totalPlayers || 0);
     host.questionText.textContent = data.question;
 
+    host.timerContainer.classList.remove('hidden');
+    host.revealBanner.classList.add('hidden');
+    host.skipTimerBtn.classList.remove('hidden');
+    host.nextNowBtn.classList.add('hidden');
+
     host.optionsGrid.innerHTML = '';
     data.options.forEach(function (opt, i) {
       var block = document.createElement('div');
@@ -380,12 +378,20 @@
       host.optionsGrid.appendChild(block);
     });
 
+    if (data.leaderboard) {
+      renderLiveLeaderboard(data.leaderboard, false);
+    }
+
     showScreen('question');
-    startHostTimer(data.timeLimit);
+    if (data.timeLimit > 0) startHostTimer(data.timeLimit);
   });
 
   host.skipTimerBtn.addEventListener('click', function () {
-    hostAction('host:skipTimer');
+    socket.emit('host:skipTimer');
+  });
+
+  host.nextNowBtn.addEventListener('click', function () {
+    socket.emit('host:next');
   });
 
   socket.on('host:answerCount', function (data) {
@@ -400,93 +406,40 @@
     SoundFX.reveal();
     if (!currentQuestion) return;
 
-    host.resultsQuestionText.textContent = currentQuestion.question;
-    host.resultsOptions.innerHTML = '';
+    lastQuestionIsLast = Boolean(data.isLast);
 
-    currentQuestion.options.forEach(function (opt, i) {
-      var block = document.createElement('div');
-      block.className = 'option-block ' + optionClasses[i];
+    // Highlight correct answer and show vote counts right inside the main pane
+    var blocks = host.optionsGrid.querySelectorAll('.option-block');
+    blocks.forEach(function (block, i) {
       block.classList.add(i === data.correct ? 'correct' : 'incorrect');
       block.classList.add('show-count');
-      block.innerHTML =
-        '<span class="option-letter">' + optionLetters[i] + '</span>' +
-        '<span>' + escapeHtml(opt) + '</span>' +
-        '<span class="option-count">' + data.optionCounts[i] + '</span>';
-      host.resultsOptions.appendChild(block);
+      var cnt = block.querySelector('.option-count');
+      if (cnt) cnt.textContent = String(data.optionCounts[i] || 0);
     });
 
-    var maxCount = Math.max.apply(null, data.optionCounts.concat([1]));
-    host.resultsChart.innerHTML = '';
-    data.optionCounts.forEach(function (count, i) {
-      var wrapper = document.createElement('div');
-      wrapper.className = 'chart-bar-wrapper';
-      var countLabel = document.createElement('div');
-      countLabel.className = 'chart-count';
-      countLabel.textContent = count;
-      var bar = document.createElement('div');
-      bar.className = 'chart-bar bar-' + optionLetters[i].toLowerCase();
-      bar.style.height = '0%';
-      var label = document.createElement('div');
-      label.className = 'chart-label';
-      label.textContent = optionLetters[i];
-      wrapper.appendChild(countLabel);
-      wrapper.appendChild(bar);
-      wrapper.appendChild(label);
-      host.resultsChart.appendChild(wrapper);
-      requestAnimationFrame(function () {
-        setTimeout(function () {
-          bar.style.height = (count / maxCount * 100) + '%';
-        }, 80 + i * 70);
-      });
-    });
-
-    showScreen('results');
-  });
-
-  host.showLeaderboardBtn.addEventListener('click', function () {
-    hostAction('host:showLeaderboard');
-  });
-
-  socket.on('host:leaderboard', function (data) {
-    if (!isHost) return;
-    SoundFX.leaderboard();
-    host.leaderboardList.innerHTML = '';
-
-    var total = data.leaderboard.length;
-    var topTen = data.leaderboard.slice(0, 10);
-    host.leaderboardSub.textContent =
-      total > 10
-        ? 'Top 10 of ' + total + ' players'
-        : total + (total === 1 ? ' player' : ' players');
-
-    topTen.forEach(function (p, i) {
-      var li = document.createElement('li');
-      li.className = 'leaderboard-item';
-      if (i === 0) li.classList.add('top-1');
-      if (i === 1) li.classList.add('top-2');
-      if (i === 2) li.classList.add('top-3');
-      li.innerHTML =
-        '<div class="leaderboard-rank">' + p.rank + '</div>' +
-        '<div class="leaderboard-name">' + escapeHtml(p.name) + '</div>' +
-        '<div class="leaderboard-score">' + p.score.toLocaleString() + '</div>';
-      host.leaderboardList.appendChild(li);
-    });
-
-    if (data.questionIndex >= data.totalQuestions - 1) {
-      host.nextBtn.textContent = 'Show Final Winners';
-    } else {
-      host.nextBtn.textContent = 'Next Question';
+    // Update the always-visible live leaderboard immediately with +points
+    if (data.leaderboard) {
+      renderLiveLeaderboard(data.leaderboard, true);
     }
 
-    showScreen('leaderboard');
-  });
+    host.timerContainer.classList.add('hidden');
+    host.revealBanner.classList.remove('hidden');
+    host.skipTimerBtn.classList.add('hidden');
+    host.nextNowBtn.classList.remove('hidden');
+    host.nextNowBtn.textContent = data.isLast ? 'Show Final Winners Now' : 'Next Question Now';
 
-  host.nextBtn.addEventListener('click', function () {
-    hostAction('host:next');
+    if (data.paused) {
+      host.revealNextText.textContent = 'Paused. Tap Resume or ' + host.nextNowBtn.textContent;
+    } else {
+      startAutoCountdown(data.autoAdvanceSeconds || 6, data.isLast);
+    }
   });
 
   socket.on('host:final', function (data) {
     if (!isHost) return;
+    stopHostTimer();
+    stopAutoCountdown();
+    host.pauseToggleBtn.classList.add('hidden');
     SoundFX.fanfare();
     var lb = data.leaderboard;
 
@@ -525,20 +478,22 @@
   });
 
   host.playAgainBtn.addEventListener('click', function () {
-    hostAction('host:playAgain');
+    socket.emit('host:playAgain');
   });
 
   host.newGameBtn.addEventListener('click', function () {
-    hostAction('host:newGame');
+    socket.emit('host:newGame');
   });
 
   socket.on('host:reset', function (data) {
     if (!isHost) return;
-    setHostStatus('');
+    stopHostTimer();
+    stopAutoCountdown();
+    isPaused = false;
+    updatePauseButton();
+    host.pauseToggleBtn.classList.add('hidden');
     host.quizTitle.textContent = data.title;
-    host.quizSubtitle.textContent = data.questionCount + ' questions';
-    applyTheme(data.title);
-    showQuestionsInfo(data.questions);
+    host.quizSubtitle.textContent = data.questionCount + ' questions · Auto-advances on timer';
     renderPlayers(data.players);
     host.playerCount.textContent = data.players.length;
     host.startBtn.disabled = data.players.length === 0;
@@ -553,7 +508,11 @@
   document.addEventListener('keydown', function (e) {
     if (isHost && e.code === 'Space' && screens.question.classList.contains('active')) {
       e.preventDefault();
-      hostAction('host:skipTimer');
+      if (!host.skipTimerBtn.classList.contains('hidden')) {
+        socket.emit('host:skipTimer');
+      } else {
+        socket.emit('host:next');
+      }
     }
   });
 
@@ -561,18 +520,12 @@
   socket.on('player:joined', function (data) {
     if (isHost) return;
     playerName = data.name;
-    joined = { name: data.name, token: data.token, roomId: data.roomId };
     player.waitingName.textContent = playerName;
     showScreen('waiting');
   });
 
   socket.on('player:error', function (data) {
     if (isHost) return;
-    if (joined) {
-      // A silent rejoin was refused (e.g. the game moved on); fall back to the join screen.
-      joined = null;
-      showScreen('landing');
-    }
     landing.errorMsg.textContent = data.message;
     landing.joinBtn.disabled = false;
     landing.joinBtn.textContent = 'Join Quiz';
@@ -663,7 +616,6 @@
 
   socket.on('player:gameEnded', function () {
     if (isHost) return;
-    joined = null;
     showScreen('noGame');
   });
 
@@ -696,6 +648,29 @@
     if (hostTimerInterval) {
       clearInterval(hostTimerInterval);
       hostTimerInterval = null;
+    }
+  }
+
+  function startAutoCountdown(seconds, isLast) {
+    stopAutoCountdown();
+    var rem = seconds;
+    var label = isLast ? 'Final winners in ' : 'Next question in ';
+    host.revealNextText.textContent = label + rem + 's...';
+    autoCountdownInterval = setInterval(function () {
+      rem--;
+      if (rem <= 0) {
+        stopAutoCountdown();
+        host.revealNextText.textContent = isLast ? 'Loading winners...' : 'Loading next question...';
+      } else {
+        host.revealNextText.textContent = label + rem + 's...';
+      }
+    }, 1000);
+  }
+
+  function stopAutoCountdown() {
+    if (autoCountdownInterval) {
+      clearInterval(autoCountdownInterval);
+      autoCountdownInterval = null;
     }
   }
 

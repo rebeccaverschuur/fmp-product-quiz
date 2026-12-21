@@ -9,15 +9,16 @@
 <body>
 
   <!-- Subtle falling snowflakes -->
-  <div class="snowflakes festive-only" aria-hidden="true">
+  <div class="snowflakes" aria-hidden="true">
     <span>*</span><span>*</span><span>*</span><span>*</span><span>*</span>
     <span>*</span><span>*</span><span>*</span><span>*</span><span>*</span>
   </div>
 
   <!-- Host top bar (visible in host mode only) -->
   <div id="hostTopBar" class="host-topbar hidden">
-    <div class="host-badge">Host Mode <span id="questionsBadge" class="questions-badge"></span> <span id="hostStatus" class="host-status hidden"></span></div>
+    <div class="host-badge">Host Mode &middot; Auto-Timer On</div>
     <div class="host-topbar-actions">
+      <button type="button" id="pauseToggleBtn" class="btn-pill btn-pill-ghost hidden">Pause Auto-Next</button>
       <button type="button" id="soundToggleBtn" class="btn-pill sound-prompt">Tap to Enable Sound</button>
       <button type="button" id="topNewGameBtn" class="btn-pill btn-pill-ghost">Reset Game</button>
     </div>
@@ -28,9 +29,9 @@
     <div class="logo-container">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <div class="festive-pill festive-only">Christmas Party 2026</div>
+    <div class="festive-pill">Christmas Party 2026</div>
     <div class="join-form">
-      <h1 data-plain="Quiz">Christmas Quiz</h1>
+      <h1>Christmas Quiz</h1>
       <p>Type your name to play</p>
       <input type="text" id="nameInput" class="input-field" placeholder="Your name" maxlength="24" autocomplete="off" autocapitalize="words">
       <div class="error-message" id="errorMsg"></div>
@@ -94,7 +95,7 @@
       <img src="img/logo.png" alt="Fairmont Medical Products" class="player-logo logo">
     </div>
     <div class="player-final">
-      <div class="festive-pill festive-only" style="margin-bottom: 16px;">Merry Christmas!</div>
+      <div class="festive-pill" style="margin-bottom: 16px;">Merry Christmas!</div>
       <h2 style="font-size: 1.3rem; color: var(--grey-300); margin-bottom: 12px;">Quiz Complete</h2>
       <div class="player-final-rank" id="pFinalRank"></div>
       <div class="player-final-name" id="pFinalName"></div>
@@ -107,16 +108,15 @@
     <div class="logo-container">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <div class="festive-pill festive-only">Christmas Lunch 2026</div>
+    <div class="festive-pill">Christmas Lunch 2026</div>
     <h1 class="lobby-title" id="quizTitle">Fairmont Christmas Quiz 2026</h1>
     <p class="lobby-subtitle" id="quizSubtitle">Loading...</p>
-    <div class="questions-warning hidden" id="questionsWarning" role="alert"></div>
 
     <div class="lobby-join-card">
       <img src="img/qr-code.png" alt="Scan to join quiz" class="lobby-qr">
       <div class="lobby-join-text">
         <div class="lobby-join-label">Scan QR on your table or open</div>
-        <div class="lobby-join-url" id="lobbyJoinUrl"></div>
+        <div class="lobby-join-url" id="lobbyJoinUrl">fmp-product-quiz.onrender.com</div>
       </div>
     </div>
 
@@ -135,55 +135,59 @@
     </div>
   </div>
 
-  <!-- HOST: Question -->
-  <div id="question" class="screen host-screen">
+  <!-- HOST: Split Dashboard (Live Question + Always-Visible Live Leaderboard) -->
+  <div id="question" class="screen host-screen host-dashboard-screen">
     <div class="question-progress" id="questionProgress"></div>
-    <div class="question-header">
-      <div class="question-counter" id="questionCounter">Question 1 of 20</div>
-      <div class="answer-counter"><span id="answerCount">0</span> / <span id="answerTotal">0</span> answered</div>
-    </div>
-    <div class="timer-row">
-      <div class="timer-container" id="timerContainer">
-        <svg class="timer-svg" viewBox="0 0 120 120">
-          <circle class="timer-track" cx="60" cy="60" r="50"/>
-          <circle class="timer-progress" id="timerProgress" cx="60" cy="60" r="50"/>
-        </svg>
-        <div class="timer-number" id="timerNumber">20</div>
+
+    <div class="host-split">
+      <!-- Left: Question, Timer, Answers & In-Place Reveal -->
+      <div class="host-main-pane">
+        <div class="question-header">
+          <div class="question-counter" id="questionCounter">Question 1 of 20</div>
+          <div class="answer-counter"><span id="answerCount">0</span> / <span id="answerTotal">0</span> answered</div>
+        </div>
+
+        <div class="status-banner" id="statusBanner">
+          <div class="timer-container" id="timerContainer">
+            <svg class="timer-svg" viewBox="0 0 120 120">
+              <circle class="timer-track" cx="60" cy="60" r="50"/>
+              <circle class="timer-progress" id="timerProgress" cx="60" cy="60" r="50"/>
+            </svg>
+            <div class="timer-number" id="timerNumber">20</div>
+          </div>
+          <div class="reveal-banner hidden" id="revealBanner">
+            <div class="reveal-badge">Answer Revealed</div>
+            <div class="reveal-next-text" id="revealNextText">Next question in 6s...</div>
+          </div>
+        </div>
+
+        <div class="question-text" id="questionText"></div>
+        <div class="options-grid" id="optionsGrid"></div>
+
+        <div class="host-action-bar">
+          <button type="button" class="btn btn-secondary" id="skipTimerBtn">End Question Now</button>
+          <button type="button" class="btn btn-primary hidden" id="nextNowBtn">Next Question Now</button>
+        </div>
       </div>
-    </div>
-    <div class="question-text" id="questionText"></div>
-    <div class="options-grid" id="optionsGrid"></div>
-    <div class="host-action-bar">
-      <button type="button" class="btn btn-secondary" id="skipTimerBtn">End Question Now</button>
-    </div>
-  </div>
 
-  <!-- HOST: Results -->
-  <div id="results" class="screen host-screen">
-    <div class="festive-pill" style="margin-bottom: 10px;">Answer Revealed</div>
-    <div class="question-text" id="resultsQuestionText" style="font-size: 1.6rem; margin-bottom: 20px;"></div>
-    <div class="options-grid" id="resultsOptions" style="margin-bottom: 24px;"></div>
-    <div class="results-chart" id="resultsChart"></div>
-    <div class="host-action-bar">
-      <button type="button" class="btn btn-primary" id="showLeaderboardBtn">Show Leaderboard</button>
+      <!-- Right: Always-Visible Live Leaderboard -->
+      <aside class="host-lb-pane">
+        <div class="lb-pane-head">
+          <h2>Live Leaderboard</h2>
+          <span class="lb-pane-sub" id="leaderboardSub">0 players</span>
+        </div>
+        <ul class="leaderboard-list" id="leaderboardList"></ul>
+      </aside>
     </div>
   </div>
 
-  <!-- HOST: Leaderboard -->
-  <div id="leaderboard" class="screen host-screen">
-    <h2 class="leaderboard-title">Leaderboard</h2>
-    <p class="leaderboard-sub" id="leaderboardSub"></p>
-    <ul class="leaderboard-list" id="leaderboardList"></ul>
-    <button class="btn btn-primary btn-large leaderboard-next" id="nextBtn">Next Question</button>
-  </div>
-
-  <!-- HOST: Final -->
+  <!-- HOST: Final Podium -->
   <div id="hFinal" class="screen host-screen">
     <div class="celebration" id="celebration"></div>
     <div class="logo-container" style="position: relative; z-index: 1;">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <h1 class="final-title" style="position: relative; z-index: 1;" data-plain="Winners">Merry Christmas! Winners</h1>
+    <h1 class="final-title" style="position: relative; z-index: 1;">Merry Christmas! Winners</h1>
     <div class="podium-container" id="podium" style="position: relative; z-index: 1;"></div>
     <ul class="final-scores-list" id="finalScores" style="position: relative; z-index: 1;"></ul>
     <div class="final-buttons" style="position: relative; z-index: 1;">
