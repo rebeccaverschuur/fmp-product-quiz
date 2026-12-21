@@ -133,72 +133,72 @@
       "correct": 2
     },
     {
-      "question": "In Europe (excluding the UK), which country was our biggest market in 2026?",
+      "question": "What is the name of Fairmont's famous patented camera cover?",
       "options": [
-        "Italy",
-        "Belgium",
-        "France",
-        "Ireland"
+        "ClearView",
+        "ScopeShield",
+        "OptiWrap",
+        "Telepac"
       ],
       "correct": 3
     },
     {
-      "question": "Which individual product brought in the most sales for Fairmont in 2026?",
+      "question": "What does 'EO' stand for in our EO sterilisation plant?",
       "options": [
-        "Camera Cover (DCC8007)",
-        "Lap Irrigation Suction Set (LISS4122)",
-        "Laparoscopic Scissors (DLI4201)",
-        "Bladder Evacuator (DBE5100)"
+        "Extra Oxygen",
+        "Easy Open",
+        "Electric Oven",
+        "Ethylene Oxide"
       ],
-      "correct": 1
+      "correct": 3
     },
     {
-      "question": "Which individual product shipped the most boxes out of Fairmont in 2026?",
+      "question": "Which factory process melts plastic pellets into continuous lengths of tubing?",
       "options": [
-        "3m Suction Tubing (DST3213)",
-        "Lap Irrigation Suction Set (LISS4122)",
-        "Capnography Mask (DAM9083)",
-        "Yankauer Sucker (DYS6824)"
+        "Extrusion",
+        "3D printing",
+        "Laser cutting",
+        "Weaving"
       ],
       "correct": 0
     },
     {
-      "question": "Which surprise product was ordered by the most different customers in 2026?",
+      "question": "Before moving to Dandenong South in 2022, which Melbourne suburb was Fairmont based in?",
       "options": [
-        "Camera Cover (DCC8007)",
-        "Laparoscopic Scissors (DLI4201)",
-        "Mixing Cannula (MIX1001)",
-        "Bladder Evacuator (DBE5100)"
+        "Ringwood",
+        "Bayswater",
+        "Clayton",
+        "Moorabbin"
+      ],
+      "correct": 1
+    },
+    {
+      "question": "Fairmont Medical is the global market leader for which disposable surgical product?",
+      "options": [
+        "Surgical gloves",
+        "Syringes",
+        "Camera covers",
+        "Bandages"
       ],
       "correct": 2
     },
     {
-      "question": "What was Fairmont UK's top-selling product in 2026?",
+      "question": "What kind of food is our Christmas lunch food truck serving today?",
       "options": [
-        "Telescope Warmer (DSW1016)",
-        "Bladder Evacuator (DBE5100)",
-        "Laparoscopic Scissors (DLI4201)",
-        "Camera Cover (DCC8007)"
+        "Wood-fired pizza",
+        "Japanese ramen",
+        "Fish and chips",
+        "Mexican tacos"
       ],
-      "correct": 3
+      "correct": 1
     },
     {
-      "question": "Which Australian state had the highest Fairmont sales in 2026?",
+      "question": "Which date does full production return after the Christmas break?",
       "options": [
-        "Western Australia",
-        "Queensland",
-        "Victoria",
-        "New South Wales"
-      ],
-      "correct": 2
-    },
-    {
-      "question": "Which customer had the highest number of separate invoices with Fairmont in 2026?",
-      "options": [
-        "NHS Supply Chain",
-        "HealthShare Victoria",
-        "Department of Health Queensland",
-        "St John of God Healthcare"
+        "Monday 4 January",
+        "Friday 1 January",
+        "Monday 11 January",
+        "Wednesday 30 December"
       ],
       "correct": 0
     }
