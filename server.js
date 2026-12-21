@@ -15,8 +15,12 @@ const PORT = process.env.PORT || 3000;
 // Serve static files
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Serve index page
+// Serve index page for both players (/) and host (/host)
 app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get(['/host', '/host.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
@@ -44,27 +48,40 @@ function createGame() {
   return {
     roomCode: generateRoomCode(),
     quiz: quiz,
-    state: 'lobby', // lobby, question, results, leaderboard, final
+    state: 'lobby', // lobby, starting, question, results, leaderboard, final
     currentQuestion: -1,
-    players: new Map(), // socketId -> { name, score, answers[] }
-    answers: new Map(), // socketId -> { option, timestamp }
+    players: new Map(), // socketId -> { name, score, answers[], connected }
+    answers: new Map(), // socketId -> { option, timestamp, timeTaken }
     questionStartTime: null,
     questionTimer: null,
+    leaderboardTimer: null,
     hostSocket: null
   };
+}
+
+function clearTimers() {
+  if (!game) return;
+  if (game.questionTimer) {
+    clearTimeout(game.questionTimer);
+    game.questionTimer = null;
+  }
+  if (game.leaderboardTimer) {
+    clearTimeout(game.leaderboardTimer);
+    game.leaderboardTimer = null;
+  }
 }
 
 function getPlayerList() {
   const players = [];
   for (const [id, p] of game.players) {
-    players.push({ id, name: p.name, score: p.score });
+    players.push({ id, name: p.name, score: p.score, connected: p.connected !== false });
   }
   return players;
 }
 
 function getLeaderboard() {
   const players = getPlayerList();
-  players.sort((a, b) => b.score - a.score);
+  players.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   return players.map((p, i) => ({ ...p, rank: i + 1 }));
 }
 
@@ -76,85 +93,152 @@ function calculateScore(timeTaken, timeLimit) {
   return basePoints + bonus;
 }
 
+function showLeaderboardNow() {
+  if (!game || game.state !== 'results') return;
+  if (game.leaderboardTimer) {
+    clearTimeout(game.leaderboardTimer);
+    game.leaderboardTimer = null;
+  }
+  game.state = 'leaderboard';
+  const leaderboard = getLeaderboard();
+  io.to('host').emit('host:leaderboard', {
+    leaderboard: leaderboard,
+    questionIndex: game.currentQuestion,
+    totalQuestions: game.quiz.questions.length
+  });
+}
+
 // Socket.IO events
 io.on('connection', (socket) => {
 
-  // Host creates/joins a game
+  // Host opens /host: attach to active game if one exists, otherwise create one
   socket.on('host:create', () => {
-    game = createGame();
-    game.hostSocket = socket.id;
-    socket.join('host');
-    socket.emit('host:created', {
-      roomCode: game.roomCode,
-      title: game.quiz.title,
-      questionCount: game.quiz.questions.length
-    });
-    console.log(`Game created with room code: ${game.roomCode}`);
-  });
-
-  // Host reconnects
-  socket.on('host:reconnect', () => {
     if (!game) {
-      socket.emit('host:error', { message: 'No active game. Please create a new one.' });
-      return;
+      game = createGame();
+      console.log(`Game created with room code: ${game.roomCode}`);
     }
     game.hostSocket = socket.id;
     socket.join('host');
+
     socket.emit('host:created', {
       roomCode: game.roomCode,
       title: game.quiz.title,
-      questionCount: game.quiz.questions.length
+      questionCount: game.quiz.questions.length,
+      state: game.state
     });
     socket.emit('host:playerList', getPlayerList());
-    console.log('Host reconnected');
+
+    // Restore current screen if host refreshed mid-quiz
+    if (game.state === 'question' && game.currentQuestion >= 0) {
+      const q = game.quiz.questions[game.currentQuestion];
+      const timeLimit = q.time || game.quiz.timePerQuestion || 20;
+      const elapsed = Math.floor((Date.now() - game.questionStartTime) / 1000);
+      const remaining = Math.max(1, timeLimit - elapsed);
+      socket.emit('host:question', {
+        index: game.currentQuestion,
+        total: game.quiz.questions.length,
+        question: q.question,
+        options: q.options,
+        correct: q.correct,
+        timeLimit: remaining,
+        totalPlayers: game.players.size,
+        answeredCount: game.answers.size
+      });
+    } else if (game.state === 'leaderboard') {
+      socket.emit('host:leaderboard', {
+        leaderboard: getLeaderboard(),
+        questionIndex: game.currentQuestion,
+        totalQuestions: game.quiz.questions.length
+      });
+    } else if (game.state === 'final') {
+      socket.emit('host:final', { leaderboard: getLeaderboard() });
+    }
   });
 
-  // Player joins
+  // Player joins (supports late joiners + automatic rejoin on phone refresh)
   socket.on('player:join', (data) => {
     if (!game) {
-      socket.emit('player:error', { message: 'No quiz session is active. Ask the host to start one.' });
+      socket.emit('player:error', { message: 'Quiz has not opened yet. Please wait a moment and tap Join again.' });
       return;
     }
-    if (game.state !== 'lobby') {
-      socket.emit('player:error', { message: 'Quiz has already started. Wait for the next round.' });
+    if (game.state === 'final') {
+      socket.emit('player:error', { message: 'This quiz has finished. Wait for the host to start a new game.' });
       return;
     }
 
     const name = (data.name || '').trim();
     if (!name) {
-      socket.emit('player:error', { message: 'Please enter a name.' });
+      socket.emit('player:error', { message: 'Please type your name.' });
       return;
     }
-    if (name.length > 20) {
-      socket.emit('player:error', { message: 'Name must be 20 characters or less.' });
+    if (name.length > 24) {
+      socket.emit('player:error', { message: 'Name must be 24 characters or less.' });
       return;
     }
 
-    // Check for duplicate names
-    for (const [, p] of game.players) {
+    // Check existing names: allow reclaiming a disconnected player's seat/score
+    let reclaimed = null;
+    for (const [oldId, p] of game.players) {
       if (p.name.toLowerCase() === name.toLowerCase()) {
-        socket.emit('player:error', { message: 'That name is already taken. Choose another.' });
-        return;
+        if (p.connected === false) {
+          reclaimed = p;
+          game.players.delete(oldId);
+          if (game.answers.has(oldId)) {
+            const ans = game.answers.get(oldId);
+            game.answers.delete(oldId);
+            game.answers.set(socket.id, ans);
+          }
+          break;
+        } else {
+          socket.emit('player:error', { message: 'That name is already taken. Try adding your last initial.' });
+          return;
+        }
       }
     }
 
-    game.players.set(socket.id, {
-      name: name,
-      score: 0,
-      answers: []
-    });
+    if (reclaimed) {
+      reclaimed.connected = true;
+      game.players.set(socket.id, reclaimed);
+    } else {
+      game.players.set(socket.id, {
+        name: name,
+        score: 0,
+        answers: [],
+        connected: true
+      });
+    }
 
     socket.join('players');
-    socket.emit('player:joined', { name: name, playerCount: game.players.size });
+    socket.emit('player:joined', {
+      name: reclaimed ? reclaimed.name : name,
+      playerCount: game.players.size,
+      rejoined: Boolean(reclaimed)
+    });
 
-    // Notify host
     io.to('host').emit('host:playerJoined', {
-      name: name,
+      name: reclaimed ? reclaimed.name : name,
       playerCount: game.players.size,
       players: getPlayerList()
     });
 
-    console.log(`Player joined: ${name} (${game.players.size} players)`);
+    // If a question is already running, push it right away so latecomers/rejoiners can play immediately
+    if (game.state === 'question' && game.currentQuestion >= 0 && !game.answers.has(socket.id)) {
+      const q = game.quiz.questions[game.currentQuestion];
+      const timeLimit = q.time || game.quiz.timePerQuestion || 20;
+      const elapsed = Math.floor((Date.now() - game.questionStartTime) / 1000);
+      const remaining = Math.max(1, timeLimit - elapsed);
+      if (remaining > 1) {
+        socket.emit('player:question', {
+          index: game.currentQuestion,
+          total: game.quiz.questions.length,
+          question: q.question,
+          options: q.options,
+          timeLimit: remaining
+        });
+      }
+    }
+
+    console.log(`Player ${reclaimed ? 'rejoined' : 'joined'}: ${name} (${game.players.size} players)`);
   });
 
   // Host starts quiz
@@ -168,10 +252,9 @@ io.on('connection', (socket) => {
     io.to('host').emit('host:quizStarting');
     io.to('players').emit('player:quizStarting');
 
-    // Brief countdown before first question
     setTimeout(() => {
       sendNextQuestion();
-    }, 3000);
+    }, 2500);
   });
 
   // Host advances to next question
@@ -179,10 +262,17 @@ io.on('connection', (socket) => {
     if (!game) return;
     if (game.state === 'leaderboard') {
       sendNextQuestion();
+    } else if (game.state === 'results') {
+      showLeaderboardNow();
     }
   });
 
-  // Host skips to results (end timer early)
+  // Host skips to leaderboard from results screen
+  socket.on('host:showLeaderboard', () => {
+    showLeaderboardNow();
+  });
+
+  // Host ends question timer early (iPad button or Spacebar)
   socket.on('host:skipTimer', () => {
     if (!game || game.state !== 'question') return;
     if (game.questionTimer) {
@@ -196,7 +286,7 @@ io.on('connection', (socket) => {
   socket.on('player:answer', (data) => {
     if (!game || game.state !== 'question') return;
     if (!game.players.has(socket.id)) return;
-    if (game.answers.has(socket.id)) return; // Already answered
+    if (game.answers.has(socket.id)) return;
 
     const timeTaken = (Date.now() - game.questionStartTime) / 1000;
     game.answers.set(socket.id, {
@@ -206,33 +296,36 @@ io.on('connection', (socket) => {
 
     socket.emit('player:answerReceived');
 
-    // Notify host of answer count
+    const activePlayers = Array.from(game.players.values()).filter(p => p.connected !== false).length;
     io.to('host').emit('host:answerCount', {
       count: game.answers.size,
-      total: game.players.size
+      total: Math.max(activePlayers, game.answers.size)
     });
 
-    // If all players have answered, end the question early
-    if (game.answers.size >= game.players.size) {
+    // If all connected players have answered, end question early
+    if (activePlayers > 0 && game.answers.size >= activePlayers) {
       if (game.questionTimer) {
         clearTimeout(game.questionTimer);
         game.questionTimer = null;
       }
-      // Small delay so the last player sees their answer registered
       setTimeout(() => endQuestion(), 500);
     }
   });
 
-  // Host starts a new quiz (play again)
+  // Host restarts with same players
   socket.on('host:playAgain', () => {
     if (!game) return;
-    // Reset scores and state but keep players
+    clearTimers();
     game.currentQuestion = -1;
     game.state = 'lobby';
-    game.quiz = loadQuestions(); // Reload in case file changed
-    for (const [, p] of game.players) {
-      p.score = 0;
-      p.answers = [];
+    game.quiz = loadQuestions();
+    for (const [id, p] of game.players) {
+      if (p.connected === false) {
+        game.players.delete(id);
+      } else {
+        p.score = 0;
+        p.answers = [];
+      }
     }
     io.to('host').emit('host:reset', {
       roomCode: game.roomCode,
@@ -243,17 +336,19 @@ io.on('connection', (socket) => {
     io.to('players').emit('player:reset');
   });
 
-  // Host creates a brand new game
+  // Host creates a brand new game (clears everyone)
   socket.on('host:newGame', () => {
+    clearTimers();
     game = createGame();
     game.hostSocket = socket.id;
-    // Disconnect all players from rooms
     io.to('players').emit('player:gameEnded');
     socket.emit('host:created', {
       roomCode: game.roomCode,
       title: game.quiz.title,
-      questionCount: game.quiz.questions.length
+      questionCount: game.quiz.questions.length,
+      state: game.state
     });
+    socket.emit('host:playerList', []);
   });
 
   // Handle disconnection
@@ -262,7 +357,6 @@ io.on('connection', (socket) => {
     if (game.players.has(socket.id)) {
       const player = game.players.get(socket.id);
       console.log(`Player disconnected: ${player.name}`);
-      // Don't remove during active quiz — keep their score
       if (game.state === 'lobby') {
         game.players.delete(socket.id);
         io.to('host').emit('host:playerLeft', {
@@ -270,6 +364,8 @@ io.on('connection', (socket) => {
           playerCount: game.players.size,
           players: getPlayerList()
         });
+      } else {
+        player.connected = false;
       }
     }
   });
@@ -277,14 +373,13 @@ io.on('connection', (socket) => {
 
 function sendNextQuestion() {
   if (!game) return;
+  clearTimers();
   game.currentQuestion++;
 
   if (game.currentQuestion >= game.quiz.questions.length) {
-    // Quiz is over
     game.state = 'final';
     const leaderboard = getLeaderboard();
     io.to('host').emit('host:final', { leaderboard });
-    // Send each player their personal result
     for (const [socketId, player] of game.players) {
       const rank = leaderboard.findIndex(p => p.id === socketId) + 1;
       io.to(socketId).emit('player:final', {
@@ -298,23 +393,24 @@ function sendNextQuestion() {
   }
 
   const q = game.quiz.questions[game.currentQuestion];
-  const timeLimit = q.time || game.quiz.timePerQuestion || 15;
+  const timeLimit = q.time || game.quiz.timePerQuestion || 20;
+  const activePlayers = Array.from(game.players.values()).filter(p => p.connected !== false).length;
 
   game.state = 'question';
   game.answers = new Map();
   game.questionStartTime = Date.now();
 
-  // Send question to host (with correct answer)
   io.to('host').emit('host:question', {
     index: game.currentQuestion,
     total: game.quiz.questions.length,
     question: q.question,
     options: q.options,
     correct: q.correct,
-    timeLimit: timeLimit
+    timeLimit: timeLimit,
+    totalPlayers: activePlayers || game.players.size,
+    answeredCount: 0
   });
 
-  // Send question to players (without correct answer)
   io.to('players').emit('player:question', {
     index: game.currentQuestion,
     total: game.quiz.questions.length,
@@ -323,7 +419,6 @@ function sendNextQuestion() {
     timeLimit: timeLimit
   });
 
-  // Set timer
   game.questionTimer = setTimeout(() => {
     endQuestion();
   }, timeLimit * 1000);
@@ -331,13 +426,13 @@ function sendNextQuestion() {
 
 function endQuestion() {
   if (!game || game.state !== 'question') return;
+  clearTimers();
   game.state = 'results';
 
   const q = game.quiz.questions[game.currentQuestion];
-  const timeLimit = q.time || game.quiz.timePerQuestion || 15;
+  const timeLimit = q.time || game.quiz.timePerQuestion || 20;
   const correctIndex = q.correct;
 
-  // Tally results
   const optionCounts = [0, 0, 0, 0];
   for (const [socketId, answer] of game.answers) {
     if (answer.option >= 0 && answer.option < 4) {
@@ -355,7 +450,6 @@ function endQuestion() {
     }
   }
 
-  // Players who didn't answer get 0
   for (const [socketId] of game.players) {
     if (!game.answers.has(socketId)) {
       const player = game.players.get(socketId);
@@ -363,7 +457,6 @@ function endQuestion() {
     }
   }
 
-  // Send results to host
   io.to('host').emit('host:results', {
     correct: correctIndex,
     optionCounts: optionCounts,
@@ -371,11 +464,10 @@ function endQuestion() {
     totalPlayers: game.players.size
   });
 
-  // Send personal feedback to each player
+  const leaderboard = getLeaderboard();
   for (const [socketId, player] of game.players) {
     const answer = game.answers.get(socketId);
     const lastAnswer = player.answers[player.answers.length - 1];
-    const leaderboard = getLeaderboard();
     const rank = leaderboard.findIndex(p => p.id === socketId) + 1;
 
     io.to(socketId).emit('player:feedback', {
@@ -385,27 +477,19 @@ function endQuestion() {
       rank: rank,
       totalPlayers: game.players.size,
       correctOption: correctIndex,
+      correctText: q.options[correctIndex] || '',
       selectedOption: answer ? answer.option : -1
     });
   }
 
-  // After a pause, show leaderboard
-  setTimeout(() => {
-    if (!game) return;
-    game.state = 'leaderboard';
-    const leaderboard = getLeaderboard();
-    io.to('host').emit('host:leaderboard', {
-      leaderboard: leaderboard,
-      questionIndex: game.currentQuestion,
-      totalQuestions: game.quiz.questions.length
-    });
-  }, 4000);
+  game.leaderboardTimer = setTimeout(() => {
+    showLeaderboardNow();
+  }, 4500);
 }
 
-// Start server
 server.listen(PORT, () => {
-  console.log(`\n  FMP Product Quiz Server`);
-  console.log(`  =======================`);
-  console.log(`  Open: http://localhost:${PORT}`);
-  console.log(`  \n  Press Ctrl+C to stop.\n`);
+  console.log(`\n  Fairmont Christmas Quiz 2026 Server`);
+  console.log(`  ===================================`);
+  console.log(`  Players: http://localhost:${PORT}`);
+  console.log(`  Host:    http://localhost:${PORT}/host\n`);
 });

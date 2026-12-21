@@ -1,35 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-AU">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>FMP Product Quiz</title>
+  <title>Fairmont Christmas Quiz 2026</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
-  <!-- Landing: choose player or host -->
+  <!-- Subtle falling snowflakes -->
+  <div class="snowflakes" aria-hidden="true">
+    <span>*</span><span>*</span><span>*</span><span>*</span><span>*</span>
+    <span>*</span><span>*</span><span>*</span><span>*</span><span>*</span>
+  </div>
+
+  <!-- Host top bar (visible in host mode only) -->
+  <div id="hostTopBar" class="host-topbar hidden">
+    <div class="host-badge">Host Mode</div>
+    <div class="host-topbar-actions">
+      <button type="button" id="soundToggleBtn" class="btn-pill sound-prompt">Tap to Enable Sound</button>
+      <button type="button" id="topNewGameBtn" class="btn-pill btn-pill-ghost">Reset Game</button>
+    </div>
+  </div>
+
+  <!-- Landing: Player Join -->
   <div id="landing" class="screen active">
     <div class="logo-container">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
+    <div class="festive-pill">Christmas Party 2026</div>
     <div class="join-form">
-      <h1>Product Quiz</h1>
-      <p>Enter your name to join</p>
-      <input type="text" id="nameInput" class="input-field" placeholder="Your name" maxlength="20" autocomplete="off" autocapitalize="words">
+      <h1>Christmas Quiz</h1>
+      <p>Type your name to play</p>
+      <input type="text" id="nameInput" class="input-field" placeholder="Your name" maxlength="24" autocomplete="off" autocapitalize="words">
       <div class="error-message" id="errorMsg"></div>
       <button class="btn btn-primary" id="joinBtn">Join Quiz</button>
-      <div class="host-link-container">
-        <a href="#" id="hostLink" class="host-link">Host this quiz</a>
-      </div>
     </div>
   </div>
 
   <!-- PLAYER: Waiting for host to start -->
   <div id="waiting" class="screen player-screen">
+    <div class="logo-container">
+      <img src="img/logo.png" alt="Fairmont Medical Products" class="player-logo logo">
+    </div>
     <div class="waiting-screen">
+      <div class="waiting-check">&#10003;</div>
       <div class="waiting-name" id="waitingName"></div>
-      <div class="waiting-text">Waiting for host to start<span class="waiting-dots"></span></div>
+      <div class="waiting-text">You're in! Waiting for host<span class="waiting-dots"></span></div>
+      <div class="waiting-hint">Keep this screen open</div>
     </div>
   </div>
 
@@ -37,13 +55,14 @@
   <div id="pStarting" class="screen player-screen">
     <div class="starting-screen">
       <div class="starting-text">Get ready!</div>
+      <div class="waiting-text" style="margin-top: 12px;">First question coming up</div>
     </div>
   </div>
 
   <!-- PLAYER: Answer -->
   <div id="answer" class="screen player-screen">
-    <div class="question-counter" id="pQuestionCounter" style="margin-bottom: 12px; text-align: center;"></div>
-    <div class="player-timer" id="pTimer">15</div>
+    <div class="question-counter" id="pQuestionCounter" style="margin-bottom: 10px; text-align: center;"></div>
+    <div class="player-timer" id="pTimer">20</div>
     <div class="player-question-text" id="pQuestionText"></div>
     <div class="player-options" id="pOptions"></div>
   </div>
@@ -51,9 +70,9 @@
   <!-- PLAYER: Answer locked in -->
   <div id="answered" class="screen player-screen">
     <div class="waiting-screen">
-      <div style="font-size: 2.4rem; margin-bottom: 16px;">&#10003;</div>
-      <div class="waiting-text" style="font-size: 1.2rem;">Answer locked in!</div>
-      <div class="waiting-text" style="margin-top: 8px; color: var(--grey-400);">Waiting for everyone else<span class="waiting-dots"></span></div>
+      <div class="waiting-check">&#10003;</div>
+      <div class="waiting-text" style="font-size: 1.3rem; color: var(--white); font-weight: 700;">Answer locked in!</div>
+      <div class="waiting-text" style="margin-top: 8px;">Waiting for everyone else<span class="waiting-dots"></span></div>
     </div>
   </div>
 
@@ -62,6 +81,7 @@
     <div class="feedback-screen">
       <div class="feedback-icon" id="feedbackIcon"></div>
       <div class="feedback-text" id="feedbackText"></div>
+      <div class="feedback-correct-ans" id="feedbackCorrectAns"></div>
       <div class="feedback-points" id="feedbackPoints"></div>
       <div class="feedback-rank" id="feedbackRank"></div>
       <div class="feedback-total" id="feedbackTotal"></div>
@@ -74,7 +94,8 @@
       <img src="img/logo.png" alt="Fairmont Medical Products" class="player-logo logo">
     </div>
     <div class="player-final">
-      <h2 style="font-size: 1.4rem; color: var(--grey-400); margin-bottom: 16px;">Quiz Complete!</h2>
+      <div class="festive-pill" style="margin-bottom: 16px;">Merry Christmas!</div>
+      <h2 style="font-size: 1.3rem; color: var(--grey-300); margin-bottom: 12px;">Quiz Complete</h2>
       <div class="player-final-rank" id="pFinalRank"></div>
       <div class="player-final-name" id="pFinalName"></div>
       <div class="player-final-score" id="pFinalScore"></div>
@@ -82,68 +103,86 @@
   </div>
 
   <!-- HOST: Lobby -->
-  <div id="lobby" class="screen">
+  <div id="lobby" class="screen host-screen">
     <div class="logo-container">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <h1 class="lobby-title" id="quizTitle">Product Quiz</h1>
+    <div class="festive-pill">Christmas Lunch 2026</div>
+    <h1 class="lobby-title" id="quizTitle">Fairmont Christmas Quiz 2026</h1>
     <p class="lobby-subtitle" id="quizSubtitle">Loading...</p>
+
+    <div class="lobby-join-card">
+      <img src="img/qr-code.png" alt="Scan to join quiz" class="lobby-qr">
+      <div class="lobby-join-text">
+        <div class="lobby-join-label">Scan QR on your table or open</div>
+        <div class="lobby-join-url">fmp-product-quiz.onrender.com</div>
+      </div>
+    </div>
 
     <div class="players-section">
       <div class="players-heading"><span id="playerCount">0</span> players joined</div>
       <div class="players-grid" id="playersGrid"></div>
     </div>
 
-    <button class="btn btn-primary" id="startBtn" disabled>Start Quiz</button>
+    <button class="btn btn-primary btn-large" id="startBtn" disabled>Start Quiz</button>
   </div>
 
   <!-- HOST: Starting countdown -->
-  <div id="hStarting" class="screen">
+  <div id="hStarting" class="screen host-screen">
     <div class="starting-screen">
-      <div class="starting-text">Get ready...</div>
+      <div class="starting-text">Get ready!</div>
     </div>
   </div>
 
   <!-- HOST: Question -->
-  <div id="question" class="screen">
+  <div id="question" class="screen host-screen">
     <div class="question-progress" id="questionProgress"></div>
     <div class="question-header">
-      <div class="question-counter" id="questionCounter">Question 1 of 5</div>
+      <div class="question-counter" id="questionCounter">Question 1 of 20</div>
       <div class="answer-counter"><span id="answerCount">0</span> / <span id="answerTotal">0</span> answered</div>
     </div>
-    <div class="timer-container" id="timerContainer">
-      <svg class="timer-svg" viewBox="0 0 120 120">
-        <circle class="timer-track" cx="60" cy="60" r="50"/>
-        <circle class="timer-progress" id="timerProgress" cx="60" cy="60" r="50"/>
-      </svg>
-      <div class="timer-number" id="timerNumber">15</div>
+    <div class="timer-row">
+      <div class="timer-container" id="timerContainer">
+        <svg class="timer-svg" viewBox="0 0 120 120">
+          <circle class="timer-track" cx="60" cy="60" r="50"/>
+          <circle class="timer-progress" id="timerProgress" cx="60" cy="60" r="50"/>
+        </svg>
+        <div class="timer-number" id="timerNumber">20</div>
+      </div>
     </div>
     <div class="question-text" id="questionText"></div>
     <div class="options-grid" id="optionsGrid"></div>
+    <div class="host-action-bar">
+      <button type="button" class="btn btn-secondary" id="skipTimerBtn">End Question Now</button>
+    </div>
   </div>
 
   <!-- HOST: Results -->
-  <div id="results" class="screen">
-    <h2 style="font-size: 1.8rem; margin-bottom: 16px;">Results</h2>
-    <div class="question-text" id="resultsQuestionText" style="font-size: 1.6rem;"></div>
-    <div class="options-grid" id="resultsOptions" style="margin-bottom: 32px;"></div>
+  <div id="results" class="screen host-screen">
+    <div class="festive-pill" style="margin-bottom: 10px;">Answer Revealed</div>
+    <div class="question-text" id="resultsQuestionText" style="font-size: 1.6rem; margin-bottom: 20px;"></div>
+    <div class="options-grid" id="resultsOptions" style="margin-bottom: 24px;"></div>
     <div class="results-chart" id="resultsChart"></div>
+    <div class="host-action-bar">
+      <button type="button" class="btn btn-primary" id="showLeaderboardBtn">Show Leaderboard</button>
+    </div>
   </div>
 
   <!-- HOST: Leaderboard -->
-  <div id="leaderboard" class="screen">
+  <div id="leaderboard" class="screen host-screen">
     <h2 class="leaderboard-title">Leaderboard</h2>
+    <p class="leaderboard-sub" id="leaderboardSub"></p>
     <ul class="leaderboard-list" id="leaderboardList"></ul>
-    <button class="btn btn-primary leaderboard-next" id="nextBtn">Next Question</button>
+    <button class="btn btn-primary btn-large leaderboard-next" id="nextBtn">Next Question</button>
   </div>
 
   <!-- HOST: Final -->
-  <div id="hFinal" class="screen">
+  <div id="hFinal" class="screen host-screen">
     <div class="celebration" id="celebration"></div>
     <div class="logo-container" style="position: relative; z-index: 1;">
       <img src="img/logo.png" alt="Fairmont Medical Products" class="logo">
     </div>
-    <h1 class="final-title" style="position: relative; z-index: 1;">Quiz Complete!</h1>
+    <h1 class="final-title" style="position: relative; z-index: 1;">Merry Christmas! Winners</h1>
     <div class="podium-container" id="podium" style="position: relative; z-index: 1;"></div>
     <ul class="final-scores-list" id="finalScores" style="position: relative; z-index: 1;"></ul>
     <div class="final-buttons" style="position: relative; z-index: 1;">
@@ -155,8 +194,8 @@
   <!-- Disconnected / No game -->
   <div id="noGame" class="screen player-screen">
     <div class="waiting-screen">
-      <div class="waiting-text" style="font-size: 1.2rem;">No active quiz session.</div>
-      <div class="waiting-text" style="margin-top: 8px; color: var(--grey-400);">Ask the host to start one, then refresh this page.</div>
+      <div class="waiting-text" style="font-size: 1.2rem; color: var(--white);">No active quiz session.</div>
+      <div class="waiting-text" style="margin-top: 8px;">Ask the host to start one, then refresh this page.</div>
     </div>
   </div>
 

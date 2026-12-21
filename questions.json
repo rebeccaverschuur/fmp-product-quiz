@@ -1,146 +1,206 @@
 {
-  "title": "March 2026 Product Quiz",
-  "timePerQuestion": 15,
+  "title": "Fairmont Christmas Quiz 2026",
+  "timePerQuestion": 20,
   "questions": [
     {
-      "question": "What type of bone is removed when the femoral brush is used?",
+      "question": "Who sings the famous Christmas hit 'All I Want for Christmas Is You'?",
       "options": [
-        "Cortical",
-        "Femur",
-        "Cancellous",
-        "Tibia"
-      ],
-      "correct": 2
-    },
-    {
-      "question": "Which other Supplier has an internal battery Pulse Lavage system like ours",
-      "options": [
-        "Fairmont",
-        "Stryker",
-        "Zimmer",
-        "Molnlycke"
-      ],
-      "correct": 3
-    },
-    {
-      "question": "What tip comes with our Pulse Lavage for all future orders",
-      "options": [
-        "Femoral brush",
-        "Short/Cone Tip",
-        "Coaxial tip",
-        "Long tip"
-      ],
-      "correct": 1
-    },
-    {
-      "question": "How many batteries does the external version have",
-      "options": [
-        "6",
-        "7",
-        "8",
-        "9"
-      ],
-      "correct": 2
-    },
-    {
-      "question": "What is the key difference between DOSS and DYS?",
-      "options": [
-        "The Filter",
-        "Difference tip options",
-        "Longer",
-        "wider"
+        "Mariah Carey",
+        "Taylor Swift",
+        "Celine Dion",
+        "Whitney Houston"
       ],
       "correct": 0
     },
     {
-      "question": "How many degrees can you flex the tip?",
+      "question": "In the movie 'Home Alone', what is the young boy's name?",
       "options": [
-        "Up to 10deg",
-        "Up to 15deg",
-        "Up to 20deg",
-        "Up to 25deg"
+        "Harry",
+        "Kevin",
+        "Buddy",
+        "Charlie"
+      ],
+      "correct": 1
+    },
+    {
+      "question": "What colour is Rudolph the Reindeer's nose?",
+      "options": [
+        "Gold",
+        "Green",
+        "Red",
+        "Blue"
+      ],
+      "correct": 2
+    },
+    {
+      "question": "In the movie 'Elf', who plays Buddy the Elf?",
+      "options": [
+        "Jim Carrey",
+        "Adam Sandler",
+        "Jack Black",
+        "Will Ferrell"
       ],
       "correct": 3
     },
     {
-      "question": "Which supplier doesnt have a spare filter in the suction set",
+      "question": "In Japan, which fast-food chain is a famous Christmas dinner tradition?",
       "options": [
-        "Bosco",
-        "Fairmont",
-        "Unoquip",
-        "Meditech"
-      ],
-      "correct": 2
-    },
-    {
-      "question": "How many swabs sticks are in the new scope scope",
-      "options": [
-        "1",
-        "2",
-        "3",
-        "4"
+        "McDonald's",
+        "KFC",
+        "Pizza Hut",
+        "Hungry Jack's"
       ],
       "correct": 1
     },
     {
-      "question": "What are the swabs used for?",
+      "question": "In 'The Twelve Days of Christmas', what is the gift on Day 5?",
       "options": [
-        "Cleaning the scope",
-        "Cleaning the trocar",
-        "Cleaning the CO2 line",
-        "Cleaning the wound"
+        "Five gold rings",
+        "Five turtle doves",
+        "Five calling birds",
+        "Five candy canes"
       ],
-      "correct": 1
+      "correct": 0
     },
     {
-      "question": "Why do you need PE lined monitoring tubing",
+      "question": "Which green character tries to steal Christmas from Whoville?",
       "options": [
-        "Latex free",
-        "Accuracy for CO2 monitoring",
-        "Volatile gas leakage",
-        "Reduce humification in the line"
-      ],
-      "correct": 2
-    },
-    {
-      "question": "Which manufacturing process pushes plastic through a shaped die to create continuous lengths of tubing or profiles?",
-      "options": [
-        "Injection Moulding",
-        "Ultrasonic Welding",
-        "Plastic Extrusion",
-        "Corrugation"
+        "Shrek",
+        "Yoda",
+        "The Grinch",
+        "Hulk"
       ],
       "correct": 2
     },
     {
-      "question": "Which capability joins plastic parts together without any glue, screws, or solvents \u2014 often in less than one second?",
+      "question": "Which dessert is a classic Australian Christmas favourite topped with fruit and cream?",
       "options": [
-        "UV Adhesive Curing",
-        "Ultrasonic Welding",
-        "High-Speed Sub Assembly",
-        "Injection Moulding"
-      ],
-      "correct": 1
-    },
-    {
-      "question": "Injection moulding was compared to which kitchen appliance?",
-      "options": [
-        "A blender",
-        "A pasta maker",
-        "A waffle iron",
-        "A pressure cooker"
-      ],
-      "correct": 2
-    },
-    {
-      "question": "Which capability uses a special adhesive that stays liquid until exposed to UV light, then hardens instantly?",
-      "options": [
-        "Ultrasonic Welding",
-        "ETO Sterilization",
-        "Plastic Extrusion",
-        "UV Adhesive Curing"
+        "Tiramisu",
+        "Cheesecake",
+        "Apple pie",
+        "Pavlova"
       ],
       "correct": 3
+    },
+    {
+      "question": "In the song 'Jingle Bells', what pulls the sleigh?",
+      "options": [
+        "Two reindeer",
+        "One horse",
+        "Six kangaroos",
+        "Four huskies"
+      ],
+      "correct": 1
+    },
+    {
+      "question": "What date is Boxing Day in Australia?",
+      "options": [
+        "24 December",
+        "25 December",
+        "26 December",
+        "31 December"
+      ],
+      "correct": 2
+    },
+    {
+      "question": "What street is Fairmont Medical's Melbourne factory and office on?",
+      "options": [
+        "Prosperity Way",
+        "Progress Road",
+        "Discovery Drive",
+        "Enterprise Street"
+      ],
+      "correct": 0
+    },
+    {
+      "question": "Which product sold the most boxes at Fairmont in 2026?",
+      "options": [
+        "Capnography Mask (DAM9080)",
+        "Suction Tubing 3m (DST3213)",
+        "Laparoscopic Scissors (DLI4201)",
+        "Camera Cover (DCC8007)"
+      ],
+      "correct": 1
+    },
+    {
+      "question": "Roughly how many boxes of products did Fairmont ship to customers in 2026?",
+      "options": [
+        "45,000 boxes",
+        "90,000 boxes",
+        "160,000 boxes",
+        "350,000 boxes"
+      ],
+      "correct": 2
+    },
+    {
+      "question": "What does 'EO' stand for in our EO sterilisation plant?",
+      "options": [
+        "Extra Oxygen",
+        "Easy Open",
+        "Electric Oven",
+        "Ethylene Oxide"
+      ],
+      "correct": 3
+    },
+    {
+      "question": "What kind of food is our Christmas lunch food truck serving today?",
+      "options": [
+        "Wood-fired pizza",
+        "Japanese ramen",
+        "Fish and chips",
+        "Mexican tacos"
+      ],
+      "correct": 1
+    },
+    {
+      "question": "In Fairmont product codes, what does 'DYS' stand for?",
+      "options": [
+        "Disposable Yankauer Sucker",
+        "Daily Yellow Syringe",
+        "Deep Y-Shape Scope",
+        "Dual Yarn Swab"
+      ],
+      "correct": 0
+    },
+    {
+      "question": "Roughly how many customer invoices did Fairmont process in 2026?",
+      "options": [
+        "5,000",
+        "12,000",
+        "26,000",
+        "60,000"
+      ],
+      "correct": 2
+    },
+    {
+      "question": "Which factory process makes our continuous lengths of medical tubing?",
+      "options": [
+        "Laser cutting",
+        "3D printing",
+        "Sewing",
+        "Extrusion"
+      ],
+      "correct": 3
+    },
+    {
+      "question": "Roughly how many different customers ordered from Fairmont in 2026?",
+      "options": [
+        "120 customers",
+        "280 customers",
+        "560 customers",
+        "1,200 customers"
+      ],
+      "correct": 2
+    },
+    {
+      "question": "Which date does full production return after the Christmas break?",
+      "options": [
+        "Monday 4 January",
+        "Friday 1 January",
+        "Monday 11 January",
+        "Wednesday 30 December"
+      ],
+      "correct": 0
     }
   ]
 }

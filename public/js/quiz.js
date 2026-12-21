@@ -1,9 +1,100 @@
-// FMP Product Quiz — Unified Logic (Host + Player)
+// Fairmont Christmas Quiz 2026 — Unified Logic (Host + Player + Host Web Audio)
 (function () {
   'use strict';
 
   const socket = io();
+  const isHostMode =
+    window.location.pathname.indexOf('/host') === 0 ||
+    window.location.search.indexOf('host=1') !== -1;
   let isHost = false;
+
+  // ---- Built-in Web Audio Sound Effects (Host Only) ----
+  const SoundFX = (function () {
+    let ctx = null;
+    let enabled = false;
+    let lastJoinSound = 0;
+
+    function ensureCtx() {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) ctx = new AudioCtx();
+      }
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(function () {});
+      }
+      return ctx;
+    }
+
+    function tone(freq, startOffset, duration, type, volume) {
+      if (!enabled || !isHost) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime + startOffset;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume || 0.16, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    return {
+      isEnabled: function () { return enabled; },
+      toggle: function () {
+        enabled = !enabled;
+        if (enabled) {
+          ensureCtx();
+          // Festive confirmation chime
+          tone(523.25, 0, 0.14, 'triangle', 0.18);
+          tone(659.25, 0.11, 0.18, 'triangle', 0.18);
+        }
+        return enabled;
+      },
+      join: function () {
+        const now = Date.now();
+        if (now - lastJoinSound < 350) return;
+        lastJoinSound = now;
+        tone(587.33, 0, 0.1, 'sine', 0.1);
+      },
+      start: function () {
+        tone(523.25, 0, 0.14, 'triangle', 0.18);
+        tone(659.25, 0.14, 0.14, 'triangle', 0.18);
+        tone(783.99, 0.28, 0.25, 'triangle', 0.2);
+      },
+      tick: function (remaining) {
+        const freq = remaining <= 1 ? 880 : 660;
+        tone(freq, 0, 0.09, 'triangle', remaining <= 1 ? 0.22 : 0.15);
+      },
+      reveal: function () {
+        tone(523.25, 0, 0.18, 'triangle', 0.2);
+        tone(659.25, 0.09, 0.22, 'triangle', 0.2);
+        tone(783.99, 0.18, 0.32, 'triangle', 0.22);
+      },
+      leaderboard: function () {
+        tone(440, 0, 0.12, 'triangle', 0.15);
+        tone(554.37, 0.1, 0.12, 'triangle', 0.15);
+        tone(659.25, 0.2, 0.22, 'triangle', 0.18);
+      },
+      fanfare: function () {
+        const notes = [
+          [523.25, 0.00, 0.16],
+          [659.25, 0.14, 0.16],
+          [783.99, 0.28, 0.16],
+          [1046.5, 0.44, 0.48],
+          [783.99, 0.44, 0.48],
+          [659.25, 0.44, 0.48]
+        ];
+        notes.forEach(function (n) {
+          tone(n[0], n[1], n[2], 'triangle', 0.2);
+        });
+      }
+    };
+  })();
 
   // All screens
   const screens = {
@@ -23,15 +114,12 @@
     noGame: document.getElementById('noGame')
   };
 
-  // Shared elements
   const landing = {
     nameInput: document.getElementById('nameInput'),
     joinBtn: document.getElementById('joinBtn'),
-    errorMsg: document.getElementById('errorMsg'),
-    hostLink: document.getElementById('hostLink')
+    errorMsg: document.getElementById('errorMsg')
   };
 
-  // Player elements
   const player = {
     waitingName: document.getElementById('waitingName'),
     questionCounter: document.getElementById('pQuestionCounter'),
@@ -40,6 +128,7 @@
     options: document.getElementById('pOptions'),
     feedbackIcon: document.getElementById('feedbackIcon'),
     feedbackText: document.getElementById('feedbackText'),
+    feedbackCorrectAns: document.getElementById('feedbackCorrectAns'),
     feedbackPoints: document.getElementById('feedbackPoints'),
     feedbackRank: document.getElementById('feedbackRank'),
     feedbackTotal: document.getElementById('feedbackTotal'),
@@ -48,8 +137,10 @@
     finalScore: document.getElementById('pFinalScore')
   };
 
-  // Host elements
   const host = {
+    topBar: document.getElementById('hostTopBar'),
+    soundToggleBtn: document.getElementById('soundToggleBtn'),
+    topNewGameBtn: document.getElementById('topNewGameBtn'),
     quizTitle: document.getElementById('quizTitle'),
     quizSubtitle: document.getElementById('quizSubtitle'),
     playerCount: document.getElementById('playerCount'),
@@ -63,9 +154,12 @@
     timerNumber: document.getElementById('timerNumber'),
     questionText: document.getElementById('questionText'),
     optionsGrid: document.getElementById('optionsGrid'),
+    skipTimerBtn: document.getElementById('skipTimerBtn'),
     resultsQuestionText: document.getElementById('resultsQuestionText'),
     resultsOptions: document.getElementById('resultsOptions'),
     resultsChart: document.getElementById('resultsChart'),
+    showLeaderboardBtn: document.getElementById('showLeaderboardBtn'),
+    leaderboardSub: document.getElementById('leaderboardSub'),
     leaderboardList: document.getElementById('leaderboardList'),
     nextBtn: document.getElementById('nextBtn'),
     podium: document.getElementById('podium'),
@@ -83,18 +177,42 @@
   let hostTimerInterval = null;
   let hasAnswered = false;
   let currentQuestion = null;
-  let totalQuestions = 0;
-
-  // ---- Screen management ----
 
   function showScreen(name) {
-    Object.values(screens).forEach(s => s.classList.remove('active'));
+    Object.values(screens).forEach(function (s) { s.classList.remove('active'); });
     if (screens[name]) screens[name].classList.add('active');
+    window.scrollTo(0, 0);
   }
 
-  // ---- Landing page ----
+  // ---- Host Top Bar Controls ----
+  host.soundToggleBtn.addEventListener('click', function () {
+    const on = SoundFX.toggle();
+    host.soundToggleBtn.classList.remove('sound-prompt', 'sound-on', 'sound-muted');
+    if (on) {
+      host.soundToggleBtn.classList.add('sound-on');
+      host.soundToggleBtn.textContent = 'Sound On';
+    } else {
+      host.soundToggleBtn.classList.add('sound-muted');
+      host.soundToggleBtn.textContent = 'Sound Muted';
+    }
+  });
 
-  // Join as player
+  host.topNewGameBtn.addEventListener('click', function () {
+    if (confirm('Start a brand new quiz game and clear all current players?')) {
+      socket.emit('host:newGame');
+    }
+  });
+
+  // Auto-enter host mode on /host
+  if (isHostMode) {
+    isHost = true;
+    host.topBar.classList.remove('hidden');
+    socket.emit('host:create');
+  } else {
+    landing.nameInput.focus();
+  }
+
+  // ---- Landing page (Player Join) ----
   landing.joinBtn.addEventListener('click', doJoin);
   landing.nameInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') doJoin();
@@ -103,7 +221,7 @@
   function doJoin() {
     var name = landing.nameInput.value.trim();
     if (!name) {
-      landing.errorMsg.textContent = 'Please enter your name.';
+      landing.errorMsg.textContent = 'Please type your name.';
       return;
     }
     landing.errorMsg.textContent = '';
@@ -112,21 +230,14 @@
     socket.emit('player:join', { name: name });
   }
 
-  // Switch to host mode
-  landing.hostLink.addEventListener('click', function (e) {
-    e.preventDefault();
-    isHost = true;
-    socket.emit('host:create');
-  });
-
   // ---- HOST events ----
-
   socket.on('host:created', function (data) {
     if (!isHost) return;
     host.quizTitle.textContent = data.title;
     host.quizSubtitle.textContent = data.questionCount + ' questions';
-    totalQuestions = data.questionCount;
-    showScreen('lobby');
+    if (!data.state || data.state === 'lobby') {
+      showScreen('lobby');
+    }
   });
 
   socket.on('host:playerJoined', function (data) {
@@ -134,6 +245,7 @@
     host.playerCount.textContent = data.playerCount;
     renderPlayers(data.players);
     host.startBtn.disabled = false;
+    SoundFX.join();
   });
 
   socket.on('host:playerLeft', function (data) {
@@ -147,7 +259,7 @@
     if (!isHost) return;
     host.playerCount.textContent = players.length;
     renderPlayers(players);
-    if (players.length > 0) host.startBtn.disabled = false;
+    host.startBtn.disabled = players.length === 0;
   });
 
   function renderPlayers(players) {
@@ -166,6 +278,7 @@
 
   socket.on('host:quizStarting', function () {
     if (!isHost) return;
+    SoundFX.start();
     showScreen('hStarting');
   });
 
@@ -174,7 +287,6 @@
     currentQuestion = data;
     stopHostTimer();
 
-    // Progress dots
     host.questionProgress.innerHTML = '';
     for (var i = 0; i < data.total; i++) {
       var dot = document.createElement('div');
@@ -185,15 +297,16 @@
     }
 
     host.questionCounter.textContent = 'Question ' + (data.index + 1) + ' of ' + data.total;
-    host.answerCount.textContent = '0';
-    host.answerTotal.textContent = '0';
+    host.answerCount.textContent = String(data.answeredCount || 0);
+    host.answerTotal.textContent = String(data.totalPlayers || 0);
     host.questionText.textContent = data.question;
 
     host.optionsGrid.innerHTML = '';
     data.options.forEach(function (opt, i) {
       var block = document.createElement('div');
       block.className = 'option-block ' + optionClasses[i];
-      block.innerHTML = '<span class="option-letter">' + optionLetters[i] + '</span>' +
+      block.innerHTML =
+        '<span class="option-letter">' + optionLetters[i] + '</span>' +
         '<span>' + escapeHtml(opt) + '</span>' +
         '<span class="option-count"></span>';
       host.optionsGrid.appendChild(block);
@@ -201,6 +314,10 @@
 
     showScreen('question');
     startHostTimer(data.timeLimit);
+  });
+
+  host.skipTimerBtn.addEventListener('click', function () {
+    socket.emit('host:skipTimer');
   });
 
   socket.on('host:answerCount', function (data) {
@@ -212,21 +329,19 @@
   socket.on('host:results', function (data) {
     if (!isHost) return;
     stopHostTimer();
+    SoundFX.reveal();
     if (!currentQuestion) return;
 
     host.resultsQuestionText.textContent = currentQuestion.question;
-
     host.resultsOptions.innerHTML = '';
+
     currentQuestion.options.forEach(function (opt, i) {
       var block = document.createElement('div');
       block.className = 'option-block ' + optionClasses[i];
-      if (i === data.correct) {
-        block.classList.add('correct');
-      } else {
-        block.classList.add('incorrect');
-      }
+      block.classList.add(i === data.correct ? 'correct' : 'incorrect');
       block.classList.add('show-count');
-      block.innerHTML = '<span class="option-letter">' + optionLetters[i] + '</span>' +
+      block.innerHTML =
+        '<span class="option-letter">' + optionLetters[i] + '</span>' +
         '<span>' + escapeHtml(opt) + '</span>' +
         '<span class="option-count">' + data.optionCounts[i] + '</span>';
       host.resultsOptions.appendChild(block);
@@ -253,18 +368,30 @@
       requestAnimationFrame(function () {
         setTimeout(function () {
           bar.style.height = (count / maxCount * 100) + '%';
-        }, 100 + i * 100);
+        }, 80 + i * 70);
       });
     });
 
     showScreen('results');
   });
 
+  host.showLeaderboardBtn.addEventListener('click', function () {
+    socket.emit('host:showLeaderboard');
+  });
+
   socket.on('host:leaderboard', function (data) {
     if (!isHost) return;
+    SoundFX.leaderboard();
     host.leaderboardList.innerHTML = '';
 
-    data.leaderboard.forEach(function (p, i) {
+    var total = data.leaderboard.length;
+    var topTen = data.leaderboard.slice(0, 10);
+    host.leaderboardSub.textContent =
+      total > 10
+        ? 'Top 10 of ' + total + ' players'
+        : total + (total === 1 ? ' player' : ' players');
+
+    topTen.forEach(function (p, i) {
       var li = document.createElement('li');
       li.className = 'leaderboard-item';
       if (i === 0) li.classList.add('top-1');
@@ -278,7 +405,7 @@
     });
 
     if (data.questionIndex >= data.totalQuestions - 1) {
-      host.nextBtn.textContent = 'Show Final Results';
+      host.nextBtn.textContent = 'Show Final Winners';
     } else {
       host.nextBtn.textContent = 'Next Question';
     }
@@ -292,6 +419,7 @@
 
   socket.on('host:final', function (data) {
     if (!isHost) return;
+    SoundFX.fanfare();
     var lb = data.leaderboard;
 
     host.podium.innerHTML = '';
@@ -314,8 +442,7 @@
     });
 
     host.finalScores.innerHTML = '';
-    lb.forEach(function (p, i) {
-      if (i < 3) return;
+    lb.slice(3, 10).forEach(function (p) {
       var li = document.createElement('li');
       li.className = 'final-score-item';
       li.innerHTML =
@@ -341,7 +468,6 @@
     if (!isHost) return;
     host.quizTitle.textContent = data.title;
     host.quizSubtitle.textContent = data.questionCount + ' questions';
-    totalQuestions = data.questionCount;
     renderPlayers(data.players);
     host.playerCount.textContent = data.players.length;
     host.startBtn.disabled = data.players.length === 0;
@@ -353,7 +479,6 @@
     if (isHost) alert(data.message);
   });
 
-  // Host spacebar to skip timer
   document.addEventListener('keydown', function (e) {
     if (isHost && e.code === 'Space' && screens.question.classList.contains('active')) {
       e.preventDefault();
@@ -362,7 +487,6 @@
   });
 
   // ---- PLAYER events ----
-
   socket.on('player:joined', function (data) {
     if (isHost) return;
     playerName = data.name;
@@ -394,7 +518,7 @@
     data.options.forEach(function (opt, i) {
       var btn = document.createElement('button');
       btn.className = 'player-option-btn ' + optionClasses[i];
-      btn.innerHTML = '<span class="letter">' + optionLetters[i] + '</span>' + escapeHtml(opt);
+      btn.innerHTML = '<span class="letter">' + optionLetters[i] + '</span><span>' + escapeHtml(opt) + '</span>';
       btn.addEventListener('click', function () { selectAnswer(i, btn); });
       player.options.appendChild(btn);
     });
@@ -429,12 +553,14 @@
       player.feedbackIcon.style.color = 'var(--correct-green)';
       player.feedbackText.textContent = 'Correct!';
       player.feedbackText.className = 'feedback-text correct';
+      player.feedbackCorrectAns.textContent = '';
       player.feedbackPoints.textContent = '+' + data.points.toLocaleString() + ' pts';
     } else {
       player.feedbackIcon.textContent = '\u2717';
       player.feedbackIcon.style.color = 'var(--incorrect-red)';
-      player.feedbackText.textContent = 'Incorrect';
+      player.feedbackText.textContent = 'Not quite!';
       player.feedbackText.className = 'feedback-text incorrect';
+      player.feedbackCorrectAns.textContent = data.correctText ? 'Answer: ' + data.correctText : '';
       player.feedbackPoints.textContent = '0 pts';
     }
 
@@ -464,7 +590,6 @@
   });
 
   // ---- Timers ----
-
   function startHostTimer(seconds) {
     var remaining = seconds;
     var circumference = 2 * Math.PI * 50;
@@ -480,9 +605,10 @@
       host.timerNumber.textContent = remaining;
       var offset = circumference * (1 - remaining / seconds);
       host.timerProgress.style.strokeDashoffset = offset;
-      if (remaining <= 5) {
+      if (remaining <= 5 && remaining > 0) {
         host.timerProgress.classList.add('warning');
         host.timerNumber.classList.add('warning');
+        SoundFX.tick(remaining);
       }
       if (remaining <= 0) stopHostTimer();
     }, 1000);
@@ -523,18 +649,17 @@
   }
 
   // ---- Helpers ----
-
   function createCelebration() {
     host.celebration.innerHTML = '';
-    var colours = ['#FFD700', '#F37021', '#3B82F6', '#10B981', '#8B5CF6', '#EF4444'];
-    for (var i = 0; i < 60; i++) {
+    var colours = ['#FFD700', '#F37021', '#22C55E', '#3B82F6', '#EF4444', '#FFFFFF'];
+    for (var i = 0; i < 65; i++) {
       var sparkle = document.createElement('div');
       sparkle.className = 'sparkle';
       sparkle.style.left = Math.random() * 100 + '%';
       sparkle.style.backgroundColor = colours[Math.floor(Math.random() * colours.length)];
       sparkle.style.animationDelay = Math.random() * 2 + 's';
       sparkle.style.animationDuration = (2 + Math.random() * 2) + 's';
-      sparkle.style.width = (4 + Math.random() * 8) + 'px';
+      sparkle.style.width = (5 + Math.random() * 8) + 'px';
       sparkle.style.height = sparkle.style.width;
       host.celebration.appendChild(sparkle);
     }
@@ -551,7 +676,4 @@
     div.textContent = text;
     return div.innerHTML;
   }
-
-  // Focus name input on load
-  landing.nameInput.focus();
 })();
